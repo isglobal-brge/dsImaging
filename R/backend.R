@@ -17,9 +17,10 @@
 storage_backend <- function(type, config = list()) {
   type <- match.arg(type, c("file", "s3"))
   if (identical(type, "s3")) {
-    if (!requireNamespace("aws.s3", quietly = TRUE))
-      stop("aws.s3 package required for S3 backend. ",
-           "Install with: install.packages('aws.s3')", call. = FALSE)
+    if (!requireNamespace("paws.storage", quietly = TRUE) ||
+        utils::packageVersion("paws.storage") < "0.11.0")
+      stop("paws.storage >= 0.11.0 required for S3 backend. ",
+           "Install with: install.packages('paws.storage')", call. = FALSE)
   }
   structure(list(type = type, config = config), class = "dsimaging_backend")
 }
@@ -32,10 +33,16 @@ storage_backend <- function(type, config = list()) {
 #' @param overwrite Logical.
 #' @param version_id Optional immutable S3 object version. Ignored only when
 #'   absent; file backends do not accept version identifiers.
+#' @param byte_range Optional inclusive zero-based c(first, last) byte range.
+#'   A range alone cannot establish the complete object's SHA-256 identity.
 #' @return Character; the dest path (invisibly).
 #' @export
 backend_get_file <- function(backend, uri, dest, overwrite = FALSE,
-                             version_id = NULL) {
+                             version_id = NULL, byte_range = NULL) {
+  if (!is.null(byte_range) && (!is.numeric(byte_range) || length(byte_range) != 2L ||
+      anyNA(byte_range) || any(!is.finite(byte_range)) || any(byte_range < 0) ||
+      any(byte_range %% 1 != 0) || byte_range[[2L]] < byte_range[[1L]]))
+    stop("Invalid backend byte range.", call. = FALSE)
   if (!overwrite && file.exists(dest)) return(invisible(dest))
   dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
   switch(backend$type,
@@ -43,9 +50,21 @@ backend_get_file <- function(backend, uri, dest, overwrite = FALSE,
       if (!is.null(version_id)) {
         stop("File backends do not support object versions.", call. = FALSE)
       }
-      .backend_get_file_local(uri, dest)
+      if (is.null(byte_range)) .backend_get_file_local(uri, dest) else {
+        if (normalizePath(uri, mustWork = TRUE) == normalizePath(dest, mustWork = FALSE) ||
+            byte_range[[2L]] >= file.info(uri)$size) stop("Invalid backend byte range.", call. = FALSE)
+        input <- file(uri, "rb"); on.exit(close(input), add = TRUE)
+        output <- file(dest, "wb"); on.exit(close(output), add = TRUE)
+        seek(input, byte_range[[1L]], origin = "start")
+        left <- diff(byte_range) + 1
+        while (left > 0) {
+          bytes <- readBin(input, "raw", n = min(left, 1024^2))
+          if (!length(bytes)) stop("Incomplete backend byte range.", call. = FALSE)
+          writeBin(bytes, output); left <- left - length(bytes)
+        }
+      }
     },
-    s3   = .backend_get_file_s3(backend, uri, dest, version_id),
+    s3   = .backend_get_file_s3(backend, uri, dest, version_id, byte_range),
     stop("Unknown backend type: ", backend$type, call. = FALSE))
   invisible(dest)
 }
@@ -152,7 +171,7 @@ backend_put_directory <- function(backend, local_dir, uri_prefix) {
 .backend_head_local <- function(uri) {
   if (!file.exists(uri)) return(NULL)
   info <- file.info(uri)
-  list(exists = TRUE, size = as.integer(info$size),
+  list(exists = TRUE, size = as.numeric(info$size),
        last_modified = info$mtime)
 }
 
@@ -165,10 +184,10 @@ backend_put_directory <- function(backend, local_dir, uri_prefix) {
 # S3 backend implementations (delegate to backend_s3.R)
 # ---------------------------------------------------------------------------
 
-.backend_get_file_s3 <- function(backend, uri, dest, version_id = NULL) {
+.backend_get_file_s3 <- function(backend, uri, dest, version_id = NULL, byte_range = NULL) {
   parsed <- .parse_s3_uri(uri)
   config <- .resolve_backend_s3_config(backend)
-  .s3_download(config, parsed$bucket, parsed$key, dest, version_id)
+  .s3_download(config, parsed$bucket, parsed$key, dest, version_id, range = byte_range)
 }
 
 .backend_put_file_s3 <- function(backend, local_path, uri) {
@@ -194,27 +213,11 @@ backend_put_directory <- function(backend, local_dir, uri_prefix) {
 #' @keywords internal
 .resolve_backend_s3_config <- function(backend) {
   cfg <- backend$config %||% list()
-  # Preferred path: the backend references the resourcer Resource object, which
-  # is the single source of truth. Credentials are resolved FROM the resource
-  # on every call -- never copied into the backend, options, or disk.
-  if (!is.null(cfg$resource)) {
-    creds <- .resource_s3_credentials(cfg$resource)
-    endpoint <- cfg$endpoint %||% ""
-    return(list(
-      endpoint = endpoint,
-      access_key = creds$access_key,
-      secret_key = creds$secret_key,
-      region = .auto_region(endpoint, cfg$region)
-    ))
-  }
-  # Registry path: credentials referenced by name (options / persisted / env).
-  creds <- .resolve_s3_credentials(cfg$credentials_ref)
-  endpoint <- cfg$endpoint %||% creds$endpoint %||% ""
-  explicit_region <- cfg$region %||% creds$region
-  list(
-    endpoint = endpoint,
-    access_key = creds$access_key,
-    secret_key = creds$secret_key,
-    region = .auto_region(endpoint, explicit_region)
-  )
+  creds <- if (!is.null(cfg$resource)) .resource_s3_credentials(cfg$resource) else
+    .resolve_s3_credentials(cfg$credentials_ref)
+  result <- cfg[intersect(names(cfg), .s3_config_fields)]
+  for (field in names(creds)) if (!is.null(creds[[field]]) &&
+      (!field %in% names(result) || field %in% c("access_key", "secret_key", "session_token", "profile")))
+    result[[field]] <- creds[[field]]
+  result
 }

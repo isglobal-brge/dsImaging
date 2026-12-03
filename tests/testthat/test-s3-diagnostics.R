@@ -44,12 +44,11 @@ test_that("S3 wrappers discard backend diagnostics and preserve results", {
 test_that("missing S3 HEAD checks do not print object diagnostics", {
   private <- "Client error: (404) hidden/patient-42/scan.nii.gz"
   local_mocked_bindings(
-    head_object = function(...) {
+    .s3_client = function(config) list(head_object = function(...) {
       message(private)
       cat(private)
-      structure(FALSE, `content-length` = NA_character_)
-    },
-    .package = "aws.s3")
+      stop(structure(list(message=private), class=c("paws_error","http_404","error","condition")))
+    }), .package = "dsImaging")
 
   messages <- character()
   output <- capture.output(

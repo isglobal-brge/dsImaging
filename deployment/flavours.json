@@ -5,7 +5,7 @@
   "platforms": ["rock", "armadillo"],
   "flavours": {
     "resource-file": {"optional_R": [], "capabilities": [], "python": false, "model": false},
-    "resource-s3-parquet": {"optional_R": ["aws.s3", "arrow"], "capabilities": [], "python": false, "model": false},
+    "resource-s3-parquet": {"optional_R": ["paws.storage", "paws.common", "arrow"], "capabilities": [], "python": false, "model": false},
     "radiomics-cpu": {"optional_R": ["dsHPC", "arrow", "processx"], "capabilities": ["radiomics-cpu"], "python_lock": "radiomics-cpu", "torch": false, "model": false},
     "segmentation-gpu": {"optional_R": ["dsHPC", "arrow", "processx"], "capabilities": ["segmentation-gpu"], "python_lock": "segmentation-monai-cuda124", "torch": "2.5.1 CUDA 12.4", "model": "Administrator-pinned MONAI bundle; capability remains disabled until verified and enabled."}
   }

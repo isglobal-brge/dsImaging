@@ -13,6 +13,6 @@ imagingGetBackendDS(handle_symbol)
 A dsimaging_backend object, or NULL if no backend.
 }
 \description{
-Used by imaging analysis runners to access S3/MinIO dataset images.
+Used by imaging analysis runners to access S3 dataset images.
 The backend is stored when imagingInitDS creates the handle.
 }

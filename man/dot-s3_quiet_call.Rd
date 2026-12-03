@@ -2,11 +2,11 @@
 % Please edit documentation in R/backend_s3.R
 \name{.s3_quiet_call}
 \alias{.s3_quiet_call}
-\title{Wrapper for aws.s3 calls with error handling}
+\title{Wrapper for SDK calls with error handling}
 \usage{
 .s3_quiet_call(fn)
 }
 \description{
-Wrapper for aws.s3 calls with error handling
+Wrapper for SDK calls with error handling
 }
 \keyword{internal}

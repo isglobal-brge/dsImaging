@@ -43,7 +43,7 @@ Review the effective method lists after every upgrade, including retired aliases
 | Flavour | Optional installed components | Runtime preparation |
 | --- | --- | --- |
 | `resource-file` | Core R dependencies | None; file/CSV admission and references |
-| `resource-s3-parquet` | `aws.s3`, `arrow` | None; storage and codec only |
+| `resource-s3-parquet` | `paws.storage >= 0.11.0`, `paws.common >= 0.9.0`, `arrow` | None; storage and codec only |
 | `radiomics-cpu` | `dsHPC`, `arrow`, `processx`; hash-locked PyRadiomics | CPU smoke at build, disabled until site enables |
 | `segmentation-gpu` | `dsHPC`, `arrow`, `processx`; MONAI and explicit CUDA 12.4 Torch closure | Build locked venv; validate GPU/model on deployed host |
 

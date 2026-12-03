@@ -1,177 +1,79 @@
 var dsImaging = {
   settings: {
-    "title": "Imaging Resources",
-    "description": "Medical imaging datasets stored in S3/MinIO or configured in the server registry.",
-    "web": "https://github.com/isglobal-brge/dsImaging",
-    "categories": [
-      {
-        "name": "minio",
-        "title": "MinIO / Self-hosted",
-        "description": "Imaging collections stored in a self-hosted MinIO or S3-compatible instance."
+    title: "Imaging collections",
+    description: "Released filesystem or S3 collections from dsimaging-admin.",
+    web: "https://github.com/isglobal-brge/dsImaging",
+    categories: [{name: "imaging", title: "Imaging", description: "Patient-aware released collections"}],
+    types: [{
+      name: "imaging-collection",
+      title: "Released imaging collection",
+      description: "Paste the Resource settings JSON printed by dsimaging-admin. The release stays pinned until this Resource is updated.",
+      tags: ["imaging"],
+      parameters: {
+        "$schema": "http://json-schema.org/schema#", type: "array",
+        items: [{key: "settings", type: "string", title: "Collection settings JSON",
+          description: "The complete settings JSON from the manager's Resource screen."}],
+        required: ["settings"]
       },
-      {
-        "name": "aws",
-        "title": "Amazon Web Services",
-        "description": "Imaging collections stored in AWS S3."
-      },
-    ],
-    "types": [
-      {
-        "name": "imaging-minio",
-        "title": "Imaging Collection - MinIO / Self-hosted S3",
-        "description": "An imaging dataset in a MinIO or self-hosted S3 instance. The collection must contain a manifest.yaml.",
-        "tags": ["minio"],
-        "parameters": {
-          "$schema": "http://json-schema.org/schema#",
-          "type": "array",
-          "items": [
-            {
-              "key": "host",
-              "type": "string",
-              "title": "Host",
-              "description": "MinIO host and port (e.g. minio:9000)"
-            },
-            {
-              "key": "bucket",
-              "type": "string",
-              "title": "Bucket",
-              "description": "Bucket name (e.g. imaging-data)"
-            },
-            {
-              "key": "collection",
-              "type": "string",
-              "title": "Collection",
-              "description": "Path within the bucket (e.g. datasets/radiomics_e2e)"
-            }
-          ],
-          "required": ["host", "bucket", "collection"]
-        },
-        "credentials": {
-          "$schema": "http://json-schema.org/schema#",
-          "type": "array",
-          "items": [
-            {
-              "key": "access_key",
-              "type": "string",
-              "title": "Access Key",
-              "description": "MinIO access key"
-            },
-            {
-              "key": "secret_key",
-              "type": "string",
-              "title": "Secret Key",
-              "format": "password",
-              "description": "MinIO secret key"
-            }
-          ],
-          "required": ["access_key", "secret_key"]
-        }
-      },
-      {
-        "name": "imaging-aws",
-        "title": "Imaging Collection - AWS S3",
-        "description": "An imaging dataset in Amazon S3.",
-        "tags": ["aws"],
-        "parameters": {
-          "$schema": "http://json-schema.org/schema#",
-          "type": "array",
-          "items": [
-            {
-              "key": "region",
-              "type": "string",
-              "title": "AWS Region",
-              "description": "AWS region where the bucket is hosted.",
-              "enum": [
-                { "key": "us-east-1",      "title": "US East (N. Virginia)" },
-                { "key": "us-east-2",      "title": "US East (Ohio)" },
-                { "key": "us-west-1",      "title": "US West (N. California)" },
-                { "key": "us-west-2",      "title": "US West (Oregon)" },
-                { "key": "eu-west-1",      "title": "EU (Ireland)" },
-                { "key": "eu-west-2",      "title": "EU (London)" },
-                { "key": "eu-west-3",      "title": "EU (Paris)" },
-                { "key": "eu-central-1",   "title": "EU (Frankfurt)" },
-                { "key": "eu-central-2",   "title": "EU (Zurich)" },
-                { "key": "eu-south-1",     "title": "EU (Milan)" },
-                { "key": "eu-south-2",     "title": "EU (Spain)" },
-                { "key": "eu-north-1",     "title": "EU (Stockholm)" },
-                { "key": "ap-northeast-1", "title": "Asia Pacific (Tokyo)" },
-                { "key": "ap-northeast-2", "title": "Asia Pacific (Seoul)" },
-                { "key": "ap-southeast-1", "title": "Asia Pacific (Singapore)" },
-                { "key": "ap-southeast-2", "title": "Asia Pacific (Sydney)" },
-                { "key": "ap-south-1",     "title": "Asia Pacific (Mumbai)" },
-                { "key": "ca-central-1",   "title": "Canada (Central)" },
-                { "key": "sa-east-1",      "title": "South America (Sao Paulo)" },
-                { "key": "me-south-1",     "title": "Middle East (Bahrain)" },
-                { "key": "af-south-1",     "title": "Africa (Cape Town)" }
-              ]
-            },
-            {
-              "key": "bucket",
-              "type": "string",
-              "title": "Bucket",
-              "description": "S3 bucket name"
-            },
-            {
-              "key": "collection",
-              "type": "string",
-              "title": "Collection",
-              "description": "Path within the bucket (e.g. datasets/lung_ct_v2)"
-            }
-          ],
-          "required": ["region", "bucket", "collection"]
-        },
-        "credentials": {
-          "$schema": "http://json-schema.org/schema#",
-          "type": "array",
-          "items": [
-            {
-              "key": "access_key",
-              "type": "string",
-              "title": "AWS Access Key ID",
-              "description": "IAM access key"
-            },
-            {
-              "key": "secret_key",
-              "type": "string",
-              "title": "AWS Secret Access Key",
-              "format": "password",
-              "description": "IAM secret key"
-            }
-          ],
-          "required": ["access_key", "secret_key"]
-        }
-      },
-    ]
+      credentials: {
+        "$schema": "http://json-schema.org/schema#", type: "array",
+        items: [
+          {key: "access_key", type: "string", title: "S3 access key", description: "Empty for filesystem or a node IAM/profile chain."},
+          {key: "secret_key", type: "string", format: "password", title: "S3 secret key"},
+          {key: "session_token", type: "string", format: "password", title: "S3 session token", description: "Only for temporary credentials; they expire. Prefer a renewing node role/profile."},
+          {key: "profile", type: "string", title: "AWS SDK profile", description: "Optional prepared compute profile, including source_profile or credential_source role chains."}
+        ]
+      }
+    }]
   },
   asResource: function(type, name, params, credentials) {
-
-    var toMinioResource = function(name, params, credentials) {
-      return {
-        name: name,
-        url: "imaging+dataset://" + params.host + "/" + params.bucket + "/" + params.collection,
-        identity: credentials.access_key,
-        secret: credentials.secret_key
-      };
-    };
-
-    var toAwsResource = function(name, params, credentials) {
-      var host = "s3." + params.region + ".amazonaws.com";
-      return {
-        name: name,
-        url: "imaging+dataset://" + host + "/" + params.bucket + "/" + params.collection + "@" + params.region,
-        identity: credentials.access_key,
-        secret: credentials.secret_key
-      };
-    };
-
-    var factories = {
-      "imaging-minio": toMinioResource,
-      "imaging-aws": toAwsResource
-    };
-
-    if (factories[type]) {
-      return factories[type](name, params, credentials);
+    if (type !== "imaging-collection") return undefined;
+    var settings = JSON.parse(params.settings);
+    var previous = settings.resource || {};
+    var manifest = settings.collection_uri || settings.manifest_uri;
+    if (typeof manifest !== "string") throw new Error("Collection settings need a manifest URI.");
+    manifest = manifest.replace(/\/(resource|manifest)\.ya?ml$/, "/collection.json");
+    var match = manifest.match(/\/collections\/([a-z0-9][a-z0-9._-]*)\/revisions\/([A-Za-z0-9][A-Za-z0-9._-]*)\/collection\.json$/);
+    if (!match || (settings.revision && settings.revision !== match[2]) ||
+        (settings.collection_id && settings.collection_id !== match[1])) throw new Error("Collection settings must name one released revision.");
+    var query = {manifest: manifest, revision: match[2]};
+    if (settings.manifest_sha256) query.sha256 = settings.manifest_sha256;
+    if (manifest.indexOf("s3://") === 0) {
+      var old = {};
+      if (previous.url && previous.url.indexOf("?") >= 0) {
+        previous.url.split("?")[1].split("&").forEach(function(pair) {
+          var at = pair.indexOf("=");
+          old[decodeURIComponent(pair.slice(0, at))] = decodeURIComponent(pair.slice(at + 1));
+        });
+      }
+      var config = settings.s3 || settings.storage || {};
+      var registry = settings.registry || {};
+      var routes = Object.keys(registry).map(function(key) { return registry[key]; }).filter(function(entry) {
+        return entry && entry.manifest_uri === settings.manifest_uri;
+      });
+      var route = routes.length === 1 ? routes[0] : {};
+      ["endpoint", "region", "addressing_style", "sse", "kms_key_id", "use_dual_stack"].forEach(function(field) {
+        if (config[field] !== undefined) query[field] = config[field];
+        else if (old[field] !== undefined) query[field] = old[field];
+        else if (route[field] !== undefined) query[field] = route[field];
+      });
     }
-    return undefined;
+    credentials = credentials || {};
+    var secret = credentials.secret_key || previous.secret || null;
+    if (credentials.session_token || credentials.profile) {
+      var auth = {};
+      if (secret) auth.secret_access_key = secret;
+      if (credentials.session_token) auth.session_token = credentials.session_token;
+      if (credentials.profile) auth.profile = credentials.profile;
+      secret = JSON.stringify(auth);
+    }
+    return {
+      name: name,
+      url: "imaging+collection://" + match[1] + "?" + Object.keys(query).map(function(key) {
+        return key + "=" + encodeURIComponent(String(query[key]));
+      }).join("&"),
+      identity: credentials.access_key || previous.identity || null,
+      secret: secret
+    };
   }
 };

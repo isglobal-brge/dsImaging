@@ -13,7 +13,11 @@
 #' @return A validated manifest list.
 #' @keywords internal
 parse_manifest <- function(manifest_uri, backend = storage_backend("file")) {
+  if (endsWith(manifest_uri, "/collection.json"))
+    return(.read_collection_contract(manifest_uri, backend))
   manifest <- backend_fetch_manifest(backend, manifest_uri)
+  if (any(startsWith(names(manifest), ".collection")))
+    stop("Reserved collection fields in a schema-1 manifest.", call. = FALSE)
   validate_manifest(manifest, manifest_uri)
   manifest
 }
@@ -24,6 +28,7 @@ parse_manifest <- function(manifest_uri, backend = storage_backend("file")) {
 #' @param source Character; source URI for error messages.
 #' @keywords internal
 validate_manifest <- function(manifest, source = "manifest") {
+  if (.is_collection_manifest(manifest)) return(invisible(TRUE))
   # schema_version
   sv <- manifest$schema_version
   if (is.null(sv) || as.integer(sv) < 1L)

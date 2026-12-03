@@ -71,11 +71,11 @@ only for source compatibility. Statistical thresholds are standard `nfilter.*`.
 | `dsimaging.voxel.limits` | Capability / installation: resource capacity, retry or availability bound; does not gate statistics. | `voxel_maps.R:30` |
 | `dsimaging.worker_context_dir` | Storage installation: paths, authorized Resource registry or staging; defaults are supplied. | `privacy_contract.R:151` |
 | `dsimaging.worker_credentials_ref` | Security / installation: protects credentials, execution identity, transport or storage isolation; no study policy. | `analysis_orchestrator.R:1749` |
-| `dsimagingstore.minio_access_key` | Security / installation: protects credentials, execution identity, transport or storage isolation; no study policy. | `contentHashDS.R:35` |
-| `dsimagingstore.minio_buckets` | Optional storage installation: object-store indexing / notifications; unused by ordinary file Resources. | `contentHashDS.R:24` |
-| `dsimagingstore.minio_endpoint` | Optional storage installation: object-store indexing / notifications; unused by ordinary file Resources. | `contentHashDS.R:34` |
-| `dsimagingstore.minio_secret_key` | Security / installation: protects credentials, execution identity, transport or storage isolation; no study policy. | `contentHashDS.R:36` |
-| `dsimagingstore.minio_webhook_port` | Optional storage installation: object-store indexing / notifications; unused by ordinary file Resources. | `contentHashDS.R:39` |
+| `dsimagingstore.s3_access_key` | Security / installation: protects credentials, execution identity, transport or storage isolation; no study policy. | `contentHashDS.R:35` |
+| `dsimagingstore.s3_buckets` | Optional storage installation: object-store indexing / notifications; unused by ordinary file Resources. | `contentHashDS.R:24` |
+| `dsimagingstore.s3_endpoint` | Optional storage installation: object-store indexing / notifications; unused by ordinary file Resources. | `contentHashDS.R:34` |
+| `dsimagingstore.s3_secret_key` | Security / installation: protects credentials, execution identity, transport or storage isolation; no study policy. | `contentHashDS.R:36` |
+| `dsimagingstore.s3_webhook_port` | Optional storage installation: object-store indexing / notifications; unused by ordinary file Resources. | `contentHashDS.R:39` |
 | `dsimagingstore.notify_mode` | Optional storage installation: object-store indexing / notifications; unused by ordinary file Resources. | `contentHashDS.R:30` |
 | `dsimagingstore.object_head` | Optional storage installation: object-store indexing / notifications; unused by ordinary file Resources. | `contentHashDS.R:201` |
 | `dsimagingstore.object_lister` | Optional storage installation: object-store indexing / notifications; unused by ordinary file Resources. | `contentHashDS.R:420` |

@@ -4,10 +4,10 @@
 \alias{.s3_head}
 \title{HEAD request on S3 object}
 \usage{
-.s3_head(config, bucket, key)
+.s3_head(config, bucket, key, version_id = NULL)
 }
 \value{
-list(exists, size, last_modified) or NULL
+list(exists, size, last_modified) or NULL for a confirmed missing key.
 }
 \description{
 HEAD request on S3 object

@@ -1,5 +1,22 @@
 # Plug-and-play patient tables (development 0.7.0, 2026-12-03)
 
+* Read released collection contract 1.x directly from filesystem or S3 Resources.
+  Keep schema-1 collections readable. Filesystem admission no longer needs a
+  registry for new Resources; the manager's settings JSON supplies the full route.
+* Preserve sparse masks, RT/SEG relations, WSI bundles and partial derived tables
+  behind server-side references with the complete patient roster. Verify release
+  receipts, revocation, every staged file's SHA-256/size and supplied S3 version.
+* Use Paws for generic S3, including endpoint/signing-region separation, partitions,
+  addressing styles, refreshing role/profile chains, temporary tokens, encryption
+  and ranges. Replace vendor-specific settings, examples and live tests with S3
+  equivalents. See `inst/doc/collection-migration.md` for Resource and dependency changes.
+  Pending collection batches resolve storage credentials from the active Resource
+  session; durable generation state retains only its locator, roster and seal.
+* QC reads verified DICOM series as well as single-file images. Accept the absent
+  optional DICOM series-count attribute while checking supplied counts, exact
+  admitted file inventories and geometry. Add a Resource-only
+  DSLite acceptance driver and analyst assign/merge/model example.
+
 * Add independent pinned LungMask R231 and TotalSegmentator v1 capabilities,
   without changing the existing TotalSegmentator 2.4.0 runner. Label mappings,
   missing-reference rules, organ averaging and HD95 conventions are explicit.

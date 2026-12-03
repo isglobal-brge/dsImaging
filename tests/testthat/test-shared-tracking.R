@@ -131,6 +131,8 @@ test_that("opaque dsHPC references resolve only to active dsImaging assets", {
 })
 
 test_that("direct workflows submit one idempotent primary under a logical root", {
+  testthat::local_mocked_bindings(.ensure_imaging_compute = function(...) invisible(TRUE),
+    .package = "dsImaging")
   session <- new.env(parent = globalenv())
   context_id <- paste0("dsctx_", strrep("a", 64))
   tracking_id <- "trk_11111111-2222-4333-8444-555555555555"

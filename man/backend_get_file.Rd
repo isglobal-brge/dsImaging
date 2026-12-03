@@ -4,7 +4,14 @@
 \alias{backend_get_file}
 \title{Download a file from the backend to a local destination}
 \usage{
-backend_get_file(backend, uri, dest, overwrite = FALSE, version_id = NULL)
+backend_get_file(
+  backend,
+  uri,
+  dest,
+  overwrite = FALSE,
+  version_id = NULL,
+  byte_range = NULL
+)
 }
 \arguments{
 \item{backend}{A dsimaging_backend object.}
@@ -17,6 +24,9 @@ backend_get_file(backend, uri, dest, overwrite = FALSE, version_id = NULL)
 
 \item{version_id}{Optional immutable S3 object version. Ignored only when
 absent; file backends do not accept version identifiers.}
+
+\item{byte_range}{Optional inclusive zero-based c(first, last) byte range.
+A range alone cannot establish the complete object's SHA-256 identity.}
 }
 \value{
 Character; the dest path (invisibly).

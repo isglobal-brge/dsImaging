@@ -12,17 +12,26 @@ from dsimaging_utils import (
     IMAGE_EXTS,
     MASK_EXTS,
     cfg,
+    mapped_sample_groups,
     mapped_sample_files,
     package_versions,
     write_json,
 )
 
 
-def image_metrics(path):
+def image_metrics(path, sample_id=None):
     import SimpleITK as sitk
     import numpy as np
 
-    img = sitk.ReadImage(path)
+    if isinstance(path, (list, tuple)):
+        if len(path) == 1:
+            path = path[0]
+        else:
+            from dsimaging_dicom import read_series, series_image
+            ordered, _ = read_series(path, sample_id)
+            img = series_image(ordered)
+    if isinstance(path, str):
+        img = sitk.ReadImage(path)
     arr = sitk.GetArrayFromImage(img).astype("float64")
     return {
         "size": "x".join(str(v) for v in img.GetSize()),
@@ -196,7 +205,7 @@ def main():
     hd95 = cfg("hd95", "pooled")
     aggregate = cfg("aggregate", "available")
     try:
-        images = dict((sid, path) for path, sid in mapped_sample_files(
+        images = dict((sid, paths) for paths, sid in mapped_sample_groups(
             image_asset, "images", artifact_types=("image_root",),
             extensions=IMAGE_EXTS,
         ))
@@ -220,7 +229,7 @@ def main():
 
     rows = []
     for sid, image_path in sorted(images.items()):
-        row, img, arr = image_metrics(image_path)
+        row, img, arr = image_metrics(image_path, sid)
         row["sample_id"] = sid
         if sid in masks:
             row.update(mask_metrics(masks[sid], img, arr))

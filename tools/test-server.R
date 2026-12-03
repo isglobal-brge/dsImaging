@@ -1,11 +1,11 @@
 # Run from the package root with an explicitly prepared R_LIBS_USER and Python.
-# No skipped assertion counts as successful coverage. The separate live MinIO
+# No skipped assertion counts as successful coverage. The separate live S3
 # job can be explicitly excluded; its absence is then recorded in the report.
 if (!requireNamespace("testthat", quietly = TRUE))
   stop("Install the declared testthat dependency before running server tests.")
 excluded <- strsplit(Sys.getenv("DSIMAGING_TEST_EXCLUDE", ""), ",", fixed = TRUE)[[1L]]
 excluded <- excluded[nzchar(excluded)]
-if (any(!excluded %in% "s3-minio")) stop("Only the separate s3-minio job may be excluded.")
+if (any(!excluded %in% "s3-live")) stop("Only the separate s3-live job may be excluded.")
 files <- list.files("tests/testthat", "^test-.*[.]R$")
 names <- sub("[.]R$", "", sub("^test-", "", files))
 selected <- setdiff(names, excluded)

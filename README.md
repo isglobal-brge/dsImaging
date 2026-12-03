@@ -4,14 +4,32 @@ DataSHIELD imaging Resources, complete patient-aware admission, opaque reference
 and optional site-side image analysis. Images, masks, patient identifiers and
 feature rows remain within the site's approved execution boundary.
 
+## Connect a released collection
+
+On a prepared compute profile, the data manager creates/releases a collection in
+dsimaging-admin and pastes its Resource settings JSON into Opal's **Released
+imaging collection** form. Filesystem paths and S3 routes belong in that Resource;
+S3 keys, optional session tokens or a prepared SDK profile belong in its credential
+fields. Filesystem collections need no registry mount or extra R option.
+
+For scripted registration, `imaging_collection_resource(settings, identity, secret)`
+converts the same manager output to a `resourcer` Resource. Armadillo uses the
+protected descriptor helper in `inst/resources/armadillo.R`. The Resource pins one
+released revision and never follows a mutable current pointer. Sparse masks,
+RT/SEG references, WSI companions and derived generations retain their complete
+patient relations. See [collection migration](inst/doc/collection-migration.md).
+
 ## Resource core
 
 Installing and loading dsImaging does not install Python, uv, pip packages,
 Torch, models or system packages. `configure` checks bundled manifests only;
 it changes no global permissions or R profiles. File/CSV resources work without
-Python, dsHPC, Arrow, aws.s3 or processx. Catalog operations use DBI/RSQLite.
+Python, dsHPC, Arrow, paws.storage or processx. Catalog operations use DBI/RSQLite.
 Parquet and S3 are explicit optional adapters. Opening a resource always validates
 the complete sample/patient roster, object mapping and collection seal.
+Relational JSON collections do not require Arrow, including on S3. The S3 adapter
+uses `paws.storage >= 0.11.0` and `paws.common >= 0.9.0` for endpoint rules,
+SigV4, temporary credentials and SDK role/profile chains.
 
 Other trusted DataSHIELD packages can consume image inputs without radiomics or
 segmentation through the [versioned reference contract](inst/doc/reference-contract.md).
@@ -162,8 +180,9 @@ separate live-backend jobs.
 
 Run the bounded server suite with `Rscript tools/test-server.R` in an explicitly
 prepared test environment. Any skipped assertion, warning or failure fails the
-run. A host without the separate live MinIO fixture may explicitly set
-`DSIMAGING_TEST_EXCLUDE=s3-minio`; that unexecuted coverage is recorded in
-`DSIMAGING_TEST_REPORT` (a JSON output filename). To request live MinIO coverage,
-set `DSIMAGING_RUN_MINIO_TESTS=1` and a locally available digest-pinned
-`DSIMAGING_MINIO_IMAGE`. Missing requested infrastructure is an error.
+run. A host without the separate live S3 fixture may explicitly set
+`DSIMAGING_TEST_EXCLUDE=s3-live`; that unexecuted coverage is recorded in
+`DSIMAGING_TEST_REPORT` (a JSON output filename). To request live S3 coverage,
+set `DSIMAGING_S3_TEST_CONFIG` to a protected JSON configuration containing
+endpoint, region, bucket, access_key and secret_key. The test uses and removes
+only a random scratch prefix; it never creates or stops the service.

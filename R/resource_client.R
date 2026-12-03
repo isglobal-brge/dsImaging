@@ -28,6 +28,22 @@ ImagingDatasetResourceClient <- R6::R6Class(
 
       private$.dataset_id <- dataset_id
 
+      if (isTRUE(parsed$collection)) {
+        params <- parsed$params
+        backend <- storage_backend(if (isTRUE(parsed$s3)) "s3" else "file",
+          config = c(params[intersect(names(params), .s3_config_fields)],
+            list(resource = if (isTRUE(parsed$s3)) resource else NULL,
+              manifest_sha256 = params$sha256)))
+        manifest <- parse_manifest(params$manifest, backend)
+        .assert_imaging_resource_dataset(manifest, dataset_id)
+        if (!identical(manifest$.collection$collection_id, parsed$collection_id))
+          .snapshot_fail()
+        private$.manifest <- manifest
+        private$.manifest_uri <- params$manifest
+        private$.backend <- backend
+        return(invisible(NULL))
+      }
+
       if (identical(selector$transport, "direct")) {
         # A direct Opal/DSLite resource may carry S3 endpoint + credentials.
         # Armadillo format locators never enter this branch: its injected JWT
@@ -38,7 +54,7 @@ ImagingDatasetResourceClient <- R6::R6Class(
         prefix <- params$prefix %||% paste0("datasets/", dataset_id)
         creds <- .resource_s3_credentials(resource)
 
-        if (nzchar(creds$access_key) && nzchar(creds$secret_key)) {
+        if (isTRUE(parsed$s3)) {
           location <- .validate_imaging_resource_location(list(
             dataset_id = dataset_id,
             params = list(endpoint = endpoint, bucket = bucket,
@@ -91,6 +107,8 @@ ImagingDatasetResourceClient <- R6::R6Class(
     #' @description Create and resolve an imaging dataset resource client.
     #' @param resource Resource object.
     initialize = function(resource) {
+      if (identical(resource$format, "dsimaging-collection:1"))
+        resource <- .read_armadillo_collection_resource(resource)
       .validate_imaging_resource_object(resource)
       super$initialize(resource)
       private$.resolve()
@@ -137,6 +155,8 @@ ImagingDatasetResourceClient <- R6::R6Class(
     resource[["url", exact = TRUE]], error = function(e) "") %||% ""
   format <- tryCatch(
     resource[["format", exact = TRUE]], error = function(e) NULL)
+  if (.snapshot_scalar(url) && startsWith(url, "imaging+collection://"))
+    return(.collection_resource_selector(url))
   if (!is.null(format) &&
       (!is.character(format) || length(format) != 1L || is.na(format) ||
        nchar(format, type = "bytes") > 256L)) {
@@ -456,13 +476,13 @@ ImagingDatasetResourceClient <- R6::R6Class(
     }
 
     # Auto-detect scheme: IPs and known local hosts -> http, else https
-    scheme <- if (grepl("^(\\d|localhost|minio|host\\.docker)", host)) "http" else "https"
+    scheme <- if (grepl("^(\\d|localhost|host\\.docker)", host)) "http" else "https"
     endpoint <- paste0(scheme, "://", host)
 
     # Region: explicit @region wins, else auto-detect
     region <- if (nzchar(region_override)) {
       region_override
-    } else if (grepl("^(\\d|localhost|minio|\\.local|host\\.docker)", host)) {
+    } else if (grepl("^(\\d|localhost|\\.local|host\\.docker)", host)) {
       ""
     } else {
       "us-east-1"

@@ -1727,6 +1727,15 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
     manifest$.dsimaging_privacy_roster <-
       .validate_imaging_privacy_roster(privacy_roster)
   }
+  if (.is_collection_manifest(manifest)) {
+    # Keep only the release locator in durable generation state. A subsequent
+    # S3 batch obtains its credentials from an admitted Resource in the active
+    # session; reconnecting and authorizing the same release permits recovery.
+    return(list(manifest = unclass(manifest), collection_uri = manifest$.collection$collection_uri,
+      backend = list(type = resolved$backend$type, config = list()),
+      collection_seal = (resolved$collection_snapshot %||%
+        resolved$handle$collection_snapshot)$seal))
+  }
   list(
     manifest = manifest,
     backend = .portable_backend_context(resolved$backend),
@@ -1743,7 +1752,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
   }
   cfg <- backend$config %||% list()
   raw_fields <- c("access_key", "secret_key", "identity", "secret",
-                  "password")
+                  "password", "session_token")
   if (any(raw_fields %in% names(cfg))) {
     stop("Worker storage credentials are not configured.", call. = FALSE)
   }
@@ -1765,12 +1774,8 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
       stop("Worker storage credentials are not configured.", call. = FALSE)
     })
   }
-  cfg <- list(
-    endpoint = cfg$endpoint %||% NULL,
-    credentials_ref = ref,
-    region = cfg$region %||% NULL,
-    uri_prefix = cfg$uri_prefix %||% NULL
-  )
+  cfg <- c(cfg[intersect(names(cfg), c(.s3_config_fields, "uri_prefix", "manifest_sha256"))],
+    list(credentials_ref = ref))
   list(type = "s3", config = cfg)
 }
 
@@ -1840,14 +1845,17 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
     return(NULL)
   }
 
-  backend <- .backend_from_context(ctx$backend, generation_id)
+  backend <- if (!is.null(ctx$collection_uri)) .collection_generation_backend(ctx) else
+    .backend_from_context(ctx$backend, generation_id)
   if (is.null(backend)) return(NULL)
   collection_seal <- ctx$collection_seal %||% NULL
   if (!is.character(collection_seal) || length(collection_seal) != 1L ||
       is.na(collection_seal) || !grepl("^[0-9a-f]{64}$", collection_seal)) {
     return(NULL)
   }
-  manifest <- ctx$manifest
+  manifest <- if (!is.null(ctx$collection_uri)) tryCatch(
+    parse_manifest(ctx$collection_uri, backend), error = function(e) NULL) else ctx$manifest
+  if (is.null(manifest)) return(NULL)
   manifest$.dsimaging_privacy_roster <- NULL
   current_snapshot <- tryCatch({
     admission <- .imaging_privacy_admission(manifest, backend)
@@ -1910,6 +1918,10 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
   if (is.null(resolved) || is.null(manifest)) return(list())
 
   mask_alias <- segmenter$mask_asset %||% "masks"
+  if (.is_collection_manifest(manifest)) {
+    idx <- .collection_mask_index(manifest, resolved$backend, mask_alias)
+    return(stats::setNames(as.list(idx$content_hash), idx$sample_id))
+  }
   asset <- manifest$assets[[mask_alias]]
   index_uri <- asset$content_hash_index %||%
     asset$hash_index %||% asset$index_uri
@@ -1926,6 +1938,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
 #' @keywords internal
 .validated_mask_hash_index <- function(backend, manifest, mask_asset,
                                        required = FALSE) {
+  if (.is_collection_manifest(manifest)) return(.collection_mask_index(manifest, backend, mask_asset))
   asset <- manifest$assets[[mask_asset]]
   if (!is.list(asset) || !is.character(asset$uri) ||
       length(asset$uri) != 1L || is.na(asset$uri) || !nzchar(asset$uri)) {

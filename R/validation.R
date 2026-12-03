@@ -63,6 +63,11 @@
 #' @return Named list of validation results per asset.
 #' @keywords internal
 validate_asset_roots <- function(manifest, backend = NULL) {
+  if (.is_collection_manifest(manifest)) {
+    # File identities are checked when bytes are read. The release receipt and
+    # relational scope were checked by parse_manifest before this call.
+    return(list(collection = list(type = "collection", exists = TRUE, valid = TRUE)))
+  }
   results <- list()
   assets <- manifest$assets %||% list()
 

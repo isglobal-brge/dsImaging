@@ -16,6 +16,10 @@ for (package in names(release$sources)) {
 needed <- unlist(flavours$flavours[[flavour]]$optional_R, use.names = FALSE)
 missing <- needed[!vapply(needed, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing)) stop('Pinned platform base lacks selected R dependencies: ', paste(missing, collapse = ', '))
+if ('paws.storage' %in% needed &&
+    (utils::packageVersion('paws.storage') < '0.11.0' ||
+     utils::packageVersion('paws.common') < '0.9.0'))
+  stop('S3 profiles require paws.storage >= 0.11.0 and paws.common >= 0.9.0')
 archive <- file.path('/opt/dsimaging-release', release$sources$dsImaging$archive)
 status <- system2(file.path(R.home('bin'), 'R'), c('CMD', 'INSTALL', shQuote(archive)))
 if (!identical(status, 0L)) stop('Source installation failed')

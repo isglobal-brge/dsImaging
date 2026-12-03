@@ -414,6 +414,16 @@ def case_dicom(root, context, path, env):
     result = output_map(output, "image_root")
     for sample in result["samples"]:
         assert sitk.ReadImage(str(output / sample["primary"])).GetSize() == (10, 8, 3)
+    # QC must handle a native series without an administrator conversion step.
+    qc_env = dict(env, DSHPC_CFG_IMAGE_ASSET="dicom")
+    qc_output = root / "qc_series"
+    expect_success(run_script("dsimaging_qc_metrics.py", root, qc_env, qc_output))
+    with (qc_output / "imaging_qc_metrics.csv").open() as stream:
+        qc = {row["sample_id"]: row for row in csv.DictReader(stream)}
+    assert set(qc) == set(IDS)
+    for sample in result["samples"]:
+        array = sitk.GetArrayFromImage(sitk.ReadImage(str(output / sample["primary"])))
+        assert abs(float(qc[sample["sample_id"]]["image_mean"]) - float(array.mean())) < 1e-6
     from dsimaging_dicom import read_series
     os.environ.update(env)
     sources = collection_sample_groups("dicom")
@@ -434,6 +444,11 @@ def case_dicom(root, context, path, env):
         except RuntimeError:
             pass
         file_path.write_bytes(original)
+    obj = pydicom.dcmread(file_path)
+    del obj.NumberOfSeriesRelatedInstances
+    obj.save_as(file_path, enforce_file_format=True)
+    read_series(sources[0][0], IDS[0])
+    file_path.write_bytes(original)
     return {"samples": 3, "negative_cases": len(mutations)}
 
 

@@ -13,7 +13,7 @@
   registry_uri <- getOption("dsimaging.registry_uri",
     getOption("dsimaging.registry_path",
       getOption("default.dsimaging.registry_path",
-                "/var/lib/dsimaging/registry.yaml")))
+                file.path(.imaging_analysis_home(), "registry.yaml"))))
 
   if (identical(backend_type, "s3")) {
     backend <- storage_backend("s3", config = list(
@@ -59,7 +59,7 @@ register_dataset <- function(dataset_id, manifest_uri, backend,
 
   registry_path <- getOption("dsimaging.registry_path",
     getOption("default.dsimaging.registry_path",
-              "/var/lib/dsimaging/registry.yaml"))
+              file.path(.imaging_analysis_home(), "registry.yaml")))
   if (identical(getOption("dsimaging.registry_backend",
     getOption("default.dsimaging.registry_backend", "file")), "s3")) {
     return(invisible(FALSE))
@@ -93,6 +93,7 @@ register_dataset <- function(dataset_id, manifest_uri, backend,
     credentials_ref = cfg$credentials_ref %||% NULL,
     region = cfg$region %||% NULL
   )
+  for (field in setdiff(.s3_config_fields, names(entry))) entry[[field]] <- cfg[[field]]
   if (!is.null(source_dataset_id)) {
     entry$dataset_id <- as.character(source_dataset_id)
   }
@@ -149,11 +150,8 @@ resolve_dataset <- function(dataset_id) {
          call. = FALSE)
 
   backend_type <- entry$backend %||% "file"
-  backend <- storage_backend(backend_type, config = list(
-    endpoint = entry$endpoint,
-    credentials_ref = entry$credentials_ref,
-    region = entry$region
-  ))
+  backend <- storage_backend(backend_type, config = entry[intersect(names(entry),
+    c(.s3_config_fields, "credentials_ref"))])
 
   # Build publish backend (may differ from source backend)
   publish <- NULL

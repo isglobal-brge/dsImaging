@@ -1,4 +1,6 @@
 local_domain_workflow_runtime <- function(.env = parent.frame()) {
+  withr::local_options(list(dsimaging.analysis.home = withr::local_tempdir(.local_envir = .env)),
+    .local_envir = .env)
   # These tests cover request composition, identity and lifecycle. Capability
   # admission and official profile validation have separate boundary tests.
   testthat::local_mocked_bindings(

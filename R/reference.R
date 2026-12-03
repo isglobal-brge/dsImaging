@@ -39,6 +39,8 @@ imagingReferenceDS <- function(handle_symbol, asset = "images") {
     }
     if (!is.list(records) || !length(records))
       stop("Imaging source reference requires a complete admitted index.", call. = FALSE)
+    if (any(vapply(records, function(record) identical(record$lineage_status, "stale"), logical(1))))
+      stop("Imaging derived generation is stale.", call. = FALSE)
     source <- authorized$manifest$assets[[asset]]
     return(list(kind = source$kind %||% source$type,
       identity = compute_derivation_hash(contract = "reference-source-v1",
@@ -121,5 +123,6 @@ imagingResolveReference <- function(reference_symbol, owner_env) {
     collection_seal = authorized$collection_seal,
     privacy = authorized$privacy, roster = authorized$privacy_roster,
     backend = authorized$backend, records = selected$records,
-    asset = selected$asset)
+    asset = selected$asset,
+    relations = authorized$handle$collection_snapshot$relations %||% NULL)
 }

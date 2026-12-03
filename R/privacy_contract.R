@@ -231,6 +231,8 @@
   source_assets <- (authorized$manifest %||% list())$assets %||% list()
   worker_assets <- worker_manifest$assets %||% list()
   project_record <- function(record) {
+    if (identical(record$lineage_status, "stale"))
+      stop("Imaging derived generation is stale.", call. = FALSE)
     projected <- list(
       sample_id = record$sample_id,
       privacy_id = record$privacy_id,
@@ -241,7 +243,7 @@
       size = record$size,
       n_files = record$n_files
     )
-    if (identical(record$source_kind, "dicom_series")) {
+    if (record$source_kind %in% c("dicom_series", "file_bundle")) {
       projected$files <- record$files
     }
     if (!is.null(record$version_id) && !is.na(record$version_id) &&
@@ -261,6 +263,13 @@
         identical(asset$uri, source$uri)) {
       records_by_asset[[asset_name]] <- lapply(
         source_records[[asset_name]], project_record)
+      if (.is_collection_manifest(authorized$manifest) && identical(asset$kind, "mask_root")) {
+        index <- .collection_mask_index(authorized$manifest, authorized$backend, asset_name)
+        records_by_asset[[asset_name]] <- lapply(records_by_asset[[asset_name]], function(record) {
+          record$sample_id <- index$sample_id[match(record$uri, index$uri)]
+          record
+        })
+      }
     }
   }
   # Preserve documented aliases of the primary source root.
@@ -433,7 +442,9 @@
   roster <- .validate_imaging_privacy_roster(
     authorized$privacy_roster %||% authorized$handle$privacy_roster)
   backend <- authorized$backend %||% storage_backend("file")
-  portable_backend <- .portable_backend_context(backend)
+  collection <- .is_collection_manifest(authorized$manifest)
+  portable_backend <- if (collection) list(type = "file", config = list()) else
+    .portable_backend_context(backend)
   registry_backend <- storage_backend(
     portable_backend$type, portable_backend$config %||% list())
   token <- gsub("-", "", paste0(
@@ -504,6 +515,14 @@
   if (!is.null(collection_map)) {
     worker_context$collection_map <- collection_map
   }
+  if (collection) {
+    staged <- .stage_collection_worker(authorized, context_id,
+      context_manifest, collection_map)
+    context_manifest <- staged$manifest
+    worker_context$manifest <- context_manifest
+    worker_context$collection_map <- staged$collection_map
+    on.exit(if (!committed) unlink(staged$root, recursive = TRUE), add = TRUE)
+  }
   .write_private_worker_yaml(context_manifest, manifest_path)
   .write_private_worker_yaml(worker_context, context_path)
 
@@ -528,7 +547,7 @@
   context_path <- .imaging_worker_context_file(context_id)
   registry_path <- getOption("dsimaging.registry_path",
     getOption("default.dsimaging.registry_path",
-              "/var/lib/dsimaging/registry.yaml"))
+              file.path(.imaging_analysis_home(), "registry.yaml")))
   registry_backend <- getOption("dsimaging.registry_backend",
     getOption("default.dsimaging.registry_backend", "file"))
   if (!identical(registry_backend, "file")) {
@@ -573,6 +592,7 @@
     }
   }
   unlink(c(manifest_path, context_path), force = TRUE)
+  unlink(file.path(.imaging_worker_context_dir(), paste0(context_id, ".inputs")), recursive = TRUE)
   if (file.exists(manifest_path) || file.exists(context_path)) {
     stop("Worker context cleanup is unavailable.", call. = FALSE)
   }
@@ -826,6 +846,7 @@
 
 #' @keywords internal
 .read_imaging_metadata_table <- function(manifest, backend = NULL) {
+  if (.is_collection_manifest(manifest)) return(manifest$.collection_metadata)
   meta <- manifest$metadata
   if (!is.list(meta)) {
     stop("Imaging metadata is unavailable.", call. = FALSE)
@@ -966,6 +987,10 @@
   manifest_uri <- handle$manifest_uri %||% NULL
   backend <- handle$backend %||% NULL
   if (is.null(manifest_uri) || is.null(backend)) return(invisible(TRUE))
+  if (endsWith(manifest_uri, "/collection.json")) {
+    .collection_release_receipt(manifest_uri, backend)
+    return(invisible(TRUE))
+  }
 
   if (grepl("^s3://", manifest_uri)) {
     lock_uri <- paste0(sub("/manifest\\.ya?ml$", "", manifest_uri),

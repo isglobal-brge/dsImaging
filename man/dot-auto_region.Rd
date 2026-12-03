@@ -2,12 +2,11 @@
 % Please edit documentation in R/backend_s3.R
 \name{.auto_region}
 \alias{.auto_region}
-\title{Auto-detect region for self-hosted S3 (MinIO, etc.)}
+\title{Preserve an explicit signing region independently of the S3 hostname}
 \usage{
 .auto_region(endpoint, explicit_region = NULL)
 }
 \description{
-If endpoint looks like a direct IP/localhost, region should be ""
-to prevent aws.s3 from prepending region to hostname.
+Preserve an explicit signing region independently of the S3 hostname
 }
 \keyword{internal}

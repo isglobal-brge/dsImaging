@@ -1,7 +1,7 @@
-# Module: MinIO Content Hash Provider
+# Module: S3 Content Hash Provider
 #
 # dsHPC only sees opaque resource names and content hashes. dsImaging owns the
-# mapping from DataSHIELD imaging resources to MinIO/S3 objects and keeps the
+# mapping from DataSHIELD imaging resources to S3 objects and keeps the
 # non-disclosive resource hash index.
 
 #' Resolve an option using the dsHPC-style option chain
@@ -21,7 +21,7 @@
 
 #' @keywords internal
 .content_hash_settings <- function() {
-  buckets <- .dsimagingstore_option("minio_buckets", character(0))
+  buckets <- .dsimagingstore_option("s3_buckets", character(0))
   if (length(buckets) == 1L && is.character(buckets))
     buckets <- unlist(strsplit(buckets, "[,;]", perl = TRUE), use.names = FALSE)
   buckets <- trimws(as.character(buckets %||% character(0)))
@@ -31,12 +31,12 @@
   mode <- match.arg(as.character(mode), c("webhook", "poll"))
 
   list(
-    minio_endpoint = .dsimagingstore_option("minio_endpoint", NULL),
-    minio_access_key = .dsimagingstore_option("minio_access_key", NULL),
-    minio_secret_key = .dsimagingstore_option("minio_secret_key", NULL),
-    minio_buckets = buckets,
-    minio_webhook_port = as.integer(
-      .dsimagingstore_option("minio_webhook_port", 9100L)),
+    s3_endpoint = .dsimagingstore_option("s3_endpoint", NULL),
+    s3_access_key = .dsimagingstore_option("s3_access_key", NULL),
+    s3_secret_key = .dsimagingstore_option("s3_secret_key", NULL),
+    s3_buckets = buckets,
+    s3_webhook_port = as.integer(
+      .dsimagingstore_option("s3_webhook_port", 9100L)),
     notify_mode = mode,
     poll_interval_secs = as.numeric(
       .dsimagingstore_option("poll_interval_secs", 30))
@@ -188,10 +188,10 @@
 
   settings <- .content_hash_settings()
   list(
-    endpoint = settings$minio_endpoint %||% "",
-    access_key = settings$minio_access_key %||% Sys.getenv("AWS_ACCESS_KEY_ID"),
-    secret_key = settings$minio_secret_key %||% Sys.getenv("AWS_SECRET_ACCESS_KEY"),
-    region = .auto_region(settings$minio_endpoint %||% "",
+    endpoint = settings$s3_endpoint %||% "",
+    access_key = settings$s3_access_key %||% Sys.getenv("AWS_ACCESS_KEY_ID"),
+    secret_key = settings$s3_secret_key %||% Sys.getenv("AWS_SECRET_ACCESS_KEY"),
+    region = .auto_region(settings$s3_endpoint %||% "",
       Sys.getenv("AWS_DEFAULT_REGION", unset = NULL))
   )
 }
@@ -203,21 +203,9 @@
     return(head_fn(bucket, object_key, locator = locator))
 
   config <- .content_hash_s3_config(locator)
-  resp <- .s3_call(function() {
-    aws.s3::head_object(
-      object = object_key, bucket = bucket,
-      key = config$access_key, secret = config$secret_key,
-      base_url = .s3_base_url(config$endpoint),
-      region = config$region,
-      use_https = .s3_use_https(config$endpoint))
-  })
-  attrs <- attributes(resp)
-  list(
-    etag = attrs$etag %||% attrs$ETag %||% attrs$`x-amz-meta-etag`,
-    checksum_sha256 = attrs$`x-amz-checksum-sha256` %||%
-      attrs$ChecksumSHA256 %||% attrs$checksum_sha256,
-    last_modified = attrs$`last-modified` %||% attrs$LastModified
-  )
+  head <- .s3_head(config, bucket, object_key)
+  list(etag = head$etag, checksum_sha256 = head$checksum_sha256,
+    last_modified = head$last_modified)
 }
 
 #' @keywords internal
@@ -266,14 +254,7 @@
       source = "checksum_sha256"))
   }
 
-  etag <- .content_hash_normalize_etag(etag)
-  if (!is.null(etag) && grepl("^[0-9a-fA-F]{32}$", etag) &&
-      !grepl("-", etag, fixed = TRUE)) {
-    # Single-part S3 ETags are MD5, not SHA-256. They are stable for exact
-    # content equality, but source records the caveat explicitly.
-    return(list(content_hash = tolower(etag), source = "etag_md5"))
-  }
-
+  # ETags are concurrency tokens, never a portable content digest.
   list(
     content_hash = .content_hash_stream_object(bucket, object_key, locator),
     source = "stream"
@@ -299,13 +280,13 @@
     payload <- jsonlite::fromJSON(payload, simplifyVector = FALSE)
   }
   records <- payload$Records %||% list(payload)
-  if (!is.list(records)) stop("Invalid MinIO event payload.", call. = FALSE)
+  if (!is.list(records)) stop("Invalid S3 event payload.", call. = FALSE)
   records
 }
 
-#' Handle a MinIO/S3 bucket notification payload
+#' Handle a S3 bucket notification payload
 #' @keywords internal
-.content_hash_handle_minio_event <- function(payload) {
+.content_hash_handle_s3_event <- function(payload) {
   records <- .content_hash_extract_records(payload)
   processed <- list()
 
@@ -315,7 +296,7 @@
     object_key <- record$s3$object$key %||% record$object_key %||%
       record$key %||% record$Key
     if (is.null(bucket) || is.null(object_key))
-      stop("MinIO event missing bucket or object key.", call. = FALSE)
+      stop("S3 event missing bucket or object key.", call. = FALSE)
 
     bucket <- as.character(bucket)[1]
     object_key <- utils::URLdecode(as.character(object_key)[1])
@@ -351,14 +332,12 @@
 #' Return a non-disclosive content hash for an imaging resource
 #'
 #' The method returns only resource-level metadata: `resource_name`,
-#' `content_hash`, `updated_at`, and `source`. A single-part S3 ETag is recorded
-#' as `source = "etag_md5"` because it is a stable content-equivalent for that
-#' upload mode, not a SHA-256 digest.
+#' `content_hash`, `updated_at`, and `source`. ETags are never content hashes.
 #'
 #' @param resource_name Character scalar; DataSHIELD imaging resource name,
 #'   dataset id, asset id, alias, or direct `s3://bucket/key` URI.
 #' @return Single-row list with `resource_name`, `content_hash`, `updated_at`,
-#'   and `source`. Unsupported non-MinIO resources return `content_hash = NA`
+#'   and `source`. Unsupported non-S3 resources return `content_hash = NA`
 #'   and `source = "unsupported"`.
 #' @keywords internal
 .content_hash_for_resource <- function(resource_name) {
@@ -408,7 +387,7 @@ contentHashDS <- function(resource_name) {
   .legacy_imaging_ds_disabled("contentHashDS")
 }
 
-#' Seed the resource content-hash index from configured MinIO buckets
+#' Seed the resource content-hash index from configured S3 buckets
 #'
 #' Walks every configured bucket and stores a stable non-disclosive hash for
 #' each object. The operation is idempotent and may take minutes on large stores.
@@ -420,8 +399,8 @@ seed_content_hashes <- function() {
   lister <- getOption("dsimagingstore.object_lister", NULL)
   indexed <- list()
 
-  for (bucket in settings$minio_buckets) {
-    message("Indexing MinIO bucket: ", bucket)
+  for (bucket in settings$s3_buckets) {
+    message("Indexing S3 bucket: ", bucket)
     keys <- if (is.function(lister)) {
       lister(bucket)
     } else {
@@ -462,7 +441,7 @@ seed_content_hashes <- function() {
   invisible(out)
 }
 
-#' Start or stop the MinIO content-hash listener
+#' Start or stop the S3 content-hash listener
 #'
 #' `start_content_hash_listener()` runs an initial reconciliation via
 #' `seed_content_hashes()` and then starts either an HTTP webhook listener
@@ -492,7 +471,7 @@ start_content_hash_listener <- function() {
         ""
       }
       result <- tryCatch({
-        handled <- .content_hash_handle_minio_event(body)
+        handled <- .content_hash_handle_s3_event(body)
         list(ok = TRUE, processed = nrow(handled))
       }, error = function(e) {
         list(ok = FALSE, error = conditionMessage(e))
@@ -503,9 +482,9 @@ start_content_hash_listener <- function() {
         body = as.character(jsonlite::toJSON(result, auto_unbox = TRUE)))
     })
     server <- httpuv::startServer("0.0.0.0",
-      settings$minio_webhook_port, app)
+      settings$s3_webhook_port, app)
     .dsimaging_env$content_hash_listener <- list(mode = "webhook",
-      server = server, port = settings$minio_webhook_port)
+      server = server, port = settings$s3_webhook_port)
     return(invisible(.dsimaging_env$content_hash_listener))
   }
 

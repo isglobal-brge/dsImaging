@@ -1,6 +1,6 @@
 # Module: S3 Backend Operations
 #
-# Low-level S3 operations via aws.s3 package. All functions are internal.
+# Low-level S3 operations via the Paws AWS SDK. All functions are internal.
 # The public API is in backend.R.
 
 #' Parse an S3 URI into bucket and key
@@ -28,120 +28,140 @@
   paste0("s3://", bucket, "/", key)
 }
 
+# Paws uses AWS endpoint rules and a refreshing credential provider chain.
+# Endpoint construction is independent of the region used for SigV4 signing.
+.s3_config_fields <- c("endpoint", "region", "addressing_style",
+  "sse", "kms_key_id", "use_dual_stack")
+
+.validate_s3_config <- function(config) {
+  endpoint <- config$endpoint %||% ""
+  if (!.snapshot_scalar(endpoint, 512L, empty = TRUE) ||
+      (nzchar(endpoint) && !grepl(
+        "^https?://[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?$", endpoint, perl = TRUE)))
+    stop("Invalid S3 endpoint.", call. = FALSE)
+  if (!is.null(config$region) && (!.snapshot_scalar(config$region, 64L, empty = TRUE) ||
+      (nzchar(config$region) && !grepl("^[a-z0-9-]+$", config$region))))
+    stop("Invalid S3 signing region.", call. = FALSE)
+  if (!(config$addressing_style %||% "auto") %in% c("auto", "path", "virtual"))
+    stop("Invalid S3 addressing style.", call. = FALSE)
+  if (!is.null(config$sse) && !config$sse %in% c("AES256", "aws:kms", "aws:kms:dsse"))
+    stop("Invalid S3 encryption configuration.", call. = FALSE)
+  invisible(TRUE)
+}
+
+.s3_client <- function(config) {
+  .validate_s3_config(config)
+  endpoint <- config$endpoint %||% ""
+  # The old manager used the commercial global endpoint as an SDK-default
+  # placeholder. Let endpoint rules select the signing region's partition.
+  if (endpoint %in% c("https://s3.amazonaws.com", "http://s3.amazonaws.com")) endpoint <- ""
+  style <- config$addressing_style %||% "auto"
+  credentials <- list()
+  ak <- config$access_key %||% ""
+  sk <- config$secret_key %||% ""
+  if (xor(nzchar(ak), nzchar(sk))) stop("Incomplete S3 credentials.", call. = FALSE)
+  if (nzchar(ak)) credentials$creds <- list(access_key_id = ak,
+    secret_access_key = sk, session_token = config$session_token %||% "")
+  if (.snapshot_scalar(config$profile)) credentials$profile <- config$profile
+  settings <- list(credentials = credentials, endpoint = endpoint,
+    region = if (identical(config$region, "")) "us-east-1" else
+      .auto_region(endpoint, config$region), max_retries = 2L,
+    connect_timeout = 15, sts_regional_endpoint = "regional",
+    request_checksum_calculation = "when_required",
+    s3_force_path_style = style == "path" || (style == "auto" && nzchar(endpoint)),
+    s3_virtual_address = style == "virtual",
+    use_dual_stack = identical(tolower(as.character(config$use_dual_stack)), "true"))
+  paws.storage::s3(config = settings)
+}
+
+.s3_operation <- function(config, fn) {
+  # Nested STS clients must use the same selected profile and signing region.
+  # Restore process state before returning; credential bytes never enter envvars.
+  selected <- c(AWS_STS_REGIONAL_ENDPOINTS = "regional")
+  if (.snapshot_scalar(config$region, empty = TRUE)) {
+    region <- if (nzchar(config$region)) config$region else "us-east-1"
+    selected <- c(selected, AWS_REGION = region, AWS_DEFAULT_REGION = region)
+  }
+  if (.snapshot_scalar(config$profile)) selected <- c(selected, AWS_PROFILE = config$profile)
+  previous <- stats::setNames(Sys.getenv(names(selected), unset = NA_character_), names(selected))
+  on.exit({
+    Sys.unsetenv(names(previous)[is.na(previous)])
+    kept <- previous[!is.na(previous)]
+    if (length(kept)) do.call(Sys.setenv, as.list(kept))
+  }, add = TRUE)
+  do.call(Sys.setenv, as.list(selected))
+  .s3_call(fn)
+}
+
 #' Download an S3 object to a local file
 #' @keywords internal
-.s3_download <- function(config, bucket, key, dest, version_id = NULL) {
-  if (!is.null(version_id) &&
-      (!is.character(version_id) || length(version_id) != 1L ||
-       is.na(version_id) || !nzchar(version_id) ||
-       nchar(version_id, type = "bytes") > 1024L ||
-       grepl("[\r\n]", version_id))) {
+.s3_download <- function(config, bucket, key, dest, version_id = NULL, range = NULL) {
+  if (!is.null(version_id) && !.snapshot_scalar(version_id, 1024L))
     stop("S3 object version is invalid.", call. = FALSE)
-  }
-  query <- if (is.null(version_id)) NULL else list(versionId = version_id)
-  .s3_call(function() {
-    aws.s3::save_object(
-      object = key, bucket = bucket, file = dest,
-      query = query,
-      key = config$access_key, secret = config$secret_key,
-      base_url = .s3_base_url(config$endpoint),
-      region = config$region,
-      use_https = .s3_use_https(config$endpoint))
+  if (!is.null(range) && (!is.numeric(range) || length(range) != 2L ||
+      anyNA(range) || any(!is.finite(range)) || any(range < 0) ||
+      any(range %% 1 != 0) || range[[2L]] < range[[1L]]))
+    stop("S3 byte range is invalid.", call. = FALSE)
+  .s3_operation(config, function() {
+    client <- .s3_client(config)
+    client$download_file(Bucket = bucket, Key = key, Filename = dest,
+      VersionId = version_id, Range = if (is.null(range)) NULL else
+        paste0("bytes=", format(range[[1L]], scientific = FALSE), "-", format(range[[2L]], scientific = FALSE)))
   })
 }
 
 #' Upload a local file to S3
 #' @keywords internal
 .s3_upload <- function(config, local_path, bucket, key) {
-  .s3_call(function() {
-    aws.s3::put_object(
-      file = local_path, object = key, bucket = bucket,
-      key = config$access_key, secret = config$secret_key,
-      base_url = .s3_base_url(config$endpoint),
-      region = config$region,
-      use_https = .s3_use_https(config$endpoint))
-  })
+  .s3_operation(config, function() .s3_client(config)$put_object(
+    Bucket = bucket, Key = key, Body = local_path,
+    ServerSideEncryption = config$sse, SSEKMSKeyId = config$kms_key_id))
 }
 
 #' HEAD request on S3 object
-#' @return list(exists, size, last_modified) or NULL
+#' @return list(exists, size, last_modified) or NULL for a confirmed missing key.
 #' @keywords internal
-.s3_head <- function(config, bucket, key) {
-  result <- tryCatch({
-    resp <- .s3_quiet_call(function() {
-      aws.s3::head_object(
-        object = key, bucket = bucket,
-        key = config$access_key, secret = config$secret_key,
-        base_url = .s3_base_url(config$endpoint),
-        region = config$region,
-        use_https = .s3_use_https(config$endpoint))
-    })
-    if (isTRUE(as.logical(resp))) {
-      headers <- attributes(resp)
-      list(
-        exists = TRUE,
-        size = as.integer(headers$`content-length` %||% NA_integer_),
-        last_modified = headers$`last-modified` %||% NA_character_)
-    } else NULL
-  }, error = function(e) NULL)
-  result
+.s3_head <- function(config, bucket, key, version_id = NULL) {
+  .s3_operation(config, function() {
+    resp <- tryCatch(.s3_client(config)$head_object(Bucket = bucket, Key = key,
+      VersionId = version_id), error = function(e) {
+        if (inherits(e, "http_404")) return(NULL)
+        stop(e)
+      })
+    if (is.null(resp)) return(NULL)
+    list(exists = TRUE, size = as.numeric(resp$ContentLength),
+      last_modified = resp$LastModified, version_id = resp$VersionId,
+      etag = resp$ETag, checksum_sha256 = resp$ChecksumSHA256)
+  })
 }
 
-#' List objects under a prefix (with pagination for >1000 objects)
-#' @return Character vector of keys.
+#' List objects under a prefix with continuation tokens
 #' @keywords internal
 .s3_list <- function(config, bucket, prefix) {
-  all_keys <- character(0)
-  marker <- ""
-
-  repeat {
-    resp <- .s3_call(function() {
-      aws.s3::get_bucket(
-        bucket = bucket, prefix = prefix, max = 1000L,
-        marker = if (nzchar(marker)) marker else NULL,
-        key = config$access_key, secret = config$secret_key,
-        base_url = .s3_base_url(config$endpoint),
-        region = config$region,
-        use_https = .s3_use_https(config$endpoint))
-    })
-
-    if (length(resp) == 0) break
-    keys <- vapply(resp, function(x) x$Key, character(1))
-    all_keys <- c(all_keys, keys)
-
-    # S3 returns IsTruncated; aws.s3::get_bucket returns attr "IsTruncated"
-    truncated <- attr(resp, "IsTruncated")
-    if (is.null(truncated) || !identical(tolower(as.character(truncated)), "true"))
-      break
-
-    marker <- keys[length(keys)]
-  }
-
-  all_keys
+  .s3_operation(config, function() {
+    client <- .s3_client(config)
+    keys <- character()
+    token <- NULL
+    repeat {
+      resp <- client$list_objects_v2(Bucket = bucket, Prefix = prefix,
+        MaxKeys = 1000L, ContinuationToken = token)
+      keys <- c(keys, vapply(resp$Contents, `[[`, character(1), "Key"))
+      if (!isTRUE(resp$IsTruncated)) break
+      next_token <- resp$NextContinuationToken
+      if (!.snapshot_scalar(next_token) || identical(token, next_token))
+        stop("Invalid S3 continuation token.", call. = FALSE)
+      token <- next_token
+    }
+    keys
+  })
 }
 
-#' Auto-detect region for self-hosted S3 (MinIO, etc.)
-#'
-#' If endpoint looks like a direct IP/localhost, region should be ""
-#' to prevent aws.s3 from prepending region to hostname.
+#' Preserve an explicit signing region independently of the S3 hostname
 #' @keywords internal
 .auto_region <- function(endpoint, explicit_region = NULL) {
-  if (!is.null(explicit_region) && nzchar(explicit_region))
-    return(explicit_region)
-  if (is.null(endpoint) || !nzchar(endpoint))
-    return("us-east-1")  # AWS default
-  host <- sub("^https?://", "", endpoint)
-  host <- sub(":[0-9]+$", "", host)
-  # IP addresses, localhost, container service names and .local hosts are
-  # self-hosted endpoints, so aws.s3 must not prepend an AWS region to them.
-  if (grepl("^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$", host) ||
-      grepl("^localhost$", host, ignore.case = TRUE) ||
-      grepl("^minio", host, ignore.case = TRUE) ||
-      grepl("^host\\.docker", host, ignore.case = TRUE) ||
-      !grepl("\\.", host, fixed = FALSE) ||
-      grepl("\\.local$", host, ignore.case = TRUE))
-    return("")
-  "us-east-1"
+  if (!is.null(explicit_region)) return(explicit_region)
+  # Empty lets the SDK profile / environment / partition resolver decide.
+  ""
 }
 
 #' Resolve S3 credentials from ref or env vars
@@ -155,43 +175,17 @@
 #' @return Named list: access_key, secret_key, endpoint, region.
 #' @keywords internal
 .resolve_s3_credentials <- function(ref = NULL) {
-  # 1. Named credential store
   if (!is.null(ref) && nzchar(ref)) {
-    store <- getOption("dsimaging.credentials", list())
-    cred <- store[[ref]]
-    if (!is.null(cred)) {
-      return(list(
-        access_key = cred$access_key %||% cred$identity,
-        secret_key = cred$secret_key %||% cred$secret,
-        endpoint = cred$endpoint,
-        region = cred$region))
-    }
-
-    cred <- .load_persisted_s3_credential(ref)
-    if (!is.null(cred)) {
-      return(list(
-        access_key = cred$access_key %||% cred$identity,
-        secret_key = cred$secret_key %||% cred$secret,
-        endpoint = cred$endpoint,
-        region = cred$region))
-    }
+    cred <- getOption("dsimaging.credentials", list())[[ref]] %||%
+      .load_persisted_s3_credential(ref)
+    if (is.null(cred)) stop("Named S3 credentials are unavailable.", call. = FALSE)
+    result <- cred[intersect(names(cred), c(.s3_config_fields, "profile", "session_token"))]
+    result$access_key <- cred$access_key %||% cred$identity
+    result$secret_key <- cred$secret_key %||% cred$secret
+    return(result)
   }
-
-  # 3. Env vars (dev/CI fallback)
-  ak <- Sys.getenv("AWS_ACCESS_KEY_ID", "")
-  sk <- Sys.getenv("AWS_SECRET_ACCESS_KEY", "")
-  if (nzchar(ak) && nzchar(sk)) {
-    ep <- Sys.getenv("AWS_S3_ENDPOINT", "")
-    rg <- Sys.getenv("AWS_DEFAULT_REGION", "")
-    return(list(
-      access_key = ak, secret_key = sk,
-      endpoint = ep,
-      region = if (nzchar(rg)) rg else NULL))
-  }
-
-  stop("S3 credentials not found. Set credentials_ref in registry ",
-       "or AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY env vars.",
-       call. = FALSE)
+  # An absent reference deliberately delegates to the SDK's refreshing chain.
+  list(endpoint = Sys.getenv("AWS_S3_ENDPOINT", ""))
 }
 
 #' Persist S3 credentials for worker-side dataset resolution
@@ -224,12 +218,13 @@
   if (is.null(store) || !is.list(store)) {
     stop("Credential store is unavailable.", call. = FALSE)
   }
-  store[[ref]] <- list(
+  store[[ref]] <- c(cred[intersect(names(cred), c("profile", "session_token",
+    "addressing_style", "sse", "kms_key_id", "use_dual_stack"))], list(
     access_key = cred$access_key %||% cred$identity,
     secret_key = cred$secret_key %||% cred$secret,
     endpoint = cred$endpoint %||% NULL,
     region = cred$region %||% NULL
-  )
+  ))
   tmp <- tempfile(pattern = ".credentials-", tmpdir = dirname(path),
                   fileext = ".yaml")
   on.exit(unlink(tmp, force = TRUE), add = TRUE)
@@ -272,7 +267,18 @@
     v <- tryCatch(resource[[field]], error = function(e) NULL)
     if (!is.null(v) && nzchar(v)) { sk <- v; break }
   }
-  list(access_key = ak, secret_key = sk)
+  token <- tryCatch(resource[["session_token", exact = TRUE]], error = function(e) NULL)
+  profile <- NULL
+  if (startsWith(sk, "{")) {
+    payload <- tryCatch(jsonlite::fromJSON(sk, simplifyVector = FALSE), error = function(e) NULL)
+    if (!is.list(payload) || any(!names(payload) %in% c("secret_access_key", "session_token", "profile")) ||
+        any(!vapply(payload, .snapshot_scalar, logical(1), max_bytes = 16384L)))
+      stop("Invalid S3 resource credentials.", call. = FALSE)
+    sk <- payload$secret_access_key %||% ""
+    token <- payload$session_token
+    profile <- payload$profile
+  }
+  list(access_key = ak, secret_key = sk, session_token = token, profile = profile)
 }
 
 #' Keep an S3 backend safe for a private, session-bound handle
@@ -288,18 +294,14 @@
   if (is.null(backend) || !identical(backend$type, "s3")) return(backend)
   cfg <- backend$config %||% list()
   raw_fields <- c("access_key", "secret_key", "identity", "secret",
-                  "password")
+                  "password", "session_token")
   if (any(raw_fields %in% names(cfg))) {
     stop("Raw storage credentials are not accepted in imaging backends.",
          call. = FALSE)
   }
   ref <- cfg$credentials_ref %||% NULL
-  clean <- list(
-    endpoint = cfg$endpoint %||% NULL,
-    credentials_ref = ref,
-    region = cfg$region %||% NULL,
-    uri_prefix = cfg$uri_prefix %||% NULL
-  )
+  clean <- cfg[intersect(names(cfg), c(.s3_config_fields,
+    "credentials_ref", "uri_prefix", "manifest_sha256"))]
   if (!is.null(cfg$resource)) clean$resource <- cfg$resource
   storage_backend("s3", config = clean)
 }
@@ -322,7 +324,7 @@
   !grepl("^http://", endpoint)
 }
 
-#' Wrapper for aws.s3 calls with error handling
+#' Wrapper for SDK calls with error handling
 #' @keywords internal
 .s3_quiet_call <- function(fn) {
   if (!is.function(fn)) {
@@ -337,7 +339,7 @@
   result
 }
 
-#' Wrapper for aws.s3 calls with error handling
+#' Wrapper for SDK calls with error handling
 #' @keywords internal
 .s3_call <- function(fn) {
   tryCatch(.s3_quiet_call(fn), error = function(e) {

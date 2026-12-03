@@ -168,6 +168,8 @@
 }
 
 .new_imaging_collection_snapshot <- function(manifest, backend, admission) {
+  if (.is_collection_manifest(manifest))
+    return(.collection_snapshot(manifest, backend, admission))
   snapshot <- .snapshot_source_asset(manifest, backend, admission, "images")
   sources <- list(images = snapshot)
   for (name in setdiff(names(manifest$assets), "images")) {

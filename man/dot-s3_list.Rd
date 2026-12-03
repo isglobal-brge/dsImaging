@@ -2,14 +2,11 @@
 % Please edit documentation in R/backend_s3.R
 \name{.s3_list}
 \alias{.s3_list}
-\title{List objects under a prefix (with pagination for >1000 objects)}
+\title{List objects under a prefix with continuation tokens}
 \usage{
 .s3_list(config, bucket, prefix)
 }
-\value{
-Character vector of keys.
-}
 \description{
-List objects under a prefix (with pagination for >1000 objects)
+List objects under a prefix with continuation tokens
 }
 \keyword{internal}

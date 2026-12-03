@@ -4,7 +4,7 @@
 imaging Resource, complete patient admission, metadata, source listing, catalog
 listing and reference assignment need no Python, dsHPC, Arrow or S3 library.
 CSV metadata, source-file manifests, image indexes and mask indexes are supported.
-Parquet uses the optional Arrow adapter; S3 uses optional aws.s3. A missing adapter
+Parquet uses the optional Arrow adapter; S3 uses optional paws.storage. A missing adapter
 fails closed without relaxing admission. No optional runtime is installed on demand.
 
 An analyst invokes the allowlisted **assign** method
@@ -22,6 +22,15 @@ SHA-256, size and optional S3 version. Derived descriptors have an immutable ass
 ID and derivation identity. This function is not a DataSHIELD method and rejects
 direct analyst calls. Its result includes private storage information and must
 never be returned by an aggregate method.
+
+Released contract 1.x sources also include private `relations`, preserving sparse
+masks, RT/SEG associations, WSI file bundles and partial derived generations.
+Each group's records carry its own asset IDs and transitive `privacy_ids`; its
+`roster` always describes the full admitted cohort. Trusted consumers can call
+`imagingMaterializeReference()` to fetch exact versions, verify sizes/SHA-256 and
+retain companion paths. Returned file records include `local_path`. It rechecks
+revocation after reading and removes incomplete staging on failure. See
+[collection migration](collection-migration.md) for registration and deletion.
 
 Reinstated voxel radiomics produces `kind = "voxel_map_root"`. Its private
 `asset$voxel_manifest` names source-aligned NIfTI maps, each map's support mask,

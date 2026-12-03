@@ -592,10 +592,14 @@ def sample_patient_id(sample_id):
     return value
 
 
-def mapped_sample_groups(asset_name, role="images", extensions=IMAGE_EXTS):
+def mapped_sample_groups(asset_name, role="images", extensions=IMAGE_EXTS,
+                         artifact_types=None):
     context = worker_context()
     mapping = context.get("collection_map", {}) if context else {}
     if asset_name not in (mapping.get("asset_names") or []):
+        if artifact_types is not None:
+            return [([path], sid) for path, sid in mapped_sample_files(
+                asset_name, role, artifact_types, extensions)]
         raise RuntimeError("The requested asset has no exact source mapping")
     return collection_sample_groups(asset_name, role, extensions)
 

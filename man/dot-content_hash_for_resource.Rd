@@ -12,13 +12,11 @@ dataset id, asset id, alias, or direct \verb{s3://bucket/key} URI.}
 }
 \value{
 Single-row list with \code{resource_name}, \code{content_hash}, \code{updated_at},
-and \code{source}. Unsupported non-MinIO resources return \code{content_hash = NA}
+and \code{source}. Unsupported non-S3 resources return \code{content_hash = NA}
 and \code{source = "unsupported"}.
 }
 \description{
 The method returns only resource-level metadata: \code{resource_name},
-\code{content_hash}, \code{updated_at}, and \code{source}. A single-part S3 ETag is recorded
-as \code{source = "etag_md5"} because it is a stable content-equivalent for that
-upload mode, not a SHA-256 digest.
+\code{content_hash}, \code{updated_at}, and \code{source}. ETags are never content hashes.
 }
 \keyword{internal}

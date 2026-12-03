@@ -2,7 +2,7 @@
 % Please edit documentation in R/contentHashDS.R
 \name{seed_content_hashes}
 \alias{seed_content_hashes}
-\title{Seed the resource content-hash index from configured MinIO buckets}
+\title{Seed the resource content-hash index from configured S3 buckets}
 \usage{
 seed_content_hashes()
 }

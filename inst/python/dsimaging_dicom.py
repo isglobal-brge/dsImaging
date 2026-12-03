@@ -53,7 +53,11 @@ def read_series(paths, sample_id):
             sorted(instances) != list(range(min(instances), max(instances) + 1))):
         raise RuntimeError("An admitted DICOM series has duplicate or missing slices")
     for obj in objects:
-        if (int(getattr(obj, "NumberOfSeriesRelatedInstances", 0)) != len(objects) or
+        # (0020,1209) is an optional Query/Retrieve attribute, not a required
+        # image attribute (DICOM PS3.4 C.3.4/C.6.1.1.4). The sealed collection
+        # enumerates the exact file set. Check the header count when supplied.
+        declared_count = getattr(obj, "NumberOfSeriesRelatedInstances", None)
+        if ((declared_count is not None and int(declared_count) != len(objects)) or
                 int(getattr(obj, "NumberOfFrames", 1)) != 1):
             raise RuntimeError("An admitted DICOM series has an incomplete declared count")
     orientation = np.asarray(first.ImageOrientationPatient, dtype=float)

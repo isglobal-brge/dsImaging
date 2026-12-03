@@ -3,7 +3,7 @@
 \name{start_content_hash_listener}
 \alias{start_content_hash_listener}
 \alias{stop_content_hash_listener}
-\title{Start or stop the MinIO content-hash listener}
+\title{Start or stop the S3 content-hash listener}
 \usage{
 start_content_hash_listener()
 

@@ -154,6 +154,20 @@ imagingLoadAssetDS <- function(handle_symbol, asset_id_or_alias, columns = NULL,
                                 include_metadata = FALSE,
                                 syntactic_names = FALSE,
                                 return_export_metadata = FALSE) {
+  if (.is_collection_manifest(authorized$manifest) &&
+      asset_id_or_alias %in% names(authorized$manifest$assets)) {
+    data <- .collection_load_table(authorized, asset_id_or_alias)
+    if (isTRUE(include_metadata))
+      data <- .join_feature_asset_metadata(data, authorized$dataset_id, resolved = authorized)
+    if (!is.null(columns)) {
+      if (any(!columns %in% names(data))) stop("Requested columns not found.", call. = FALSE)
+      data <- data[, columns, drop = FALSE]
+    }
+    original_names <- names(data)
+    if (isTRUE(syntactic_names)) names(data) <- make.names(names(data), unique = TRUE)
+    if (isTRUE(return_export_metadata)) return(list(data = data, original_names = original_names))
+    return(data)
+  }
   dataset_id <- authorized$dataset_id
   db <- .asset_db_connect()
   on.exit(.asset_db_close(db))

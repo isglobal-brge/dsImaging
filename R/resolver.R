@@ -19,7 +19,8 @@ ImagingDatasetResourceResolver <- R6::R6Class(
       format <- tryCatch(
         x[["format", exact = TRUE]], error = function(e) NULL)
       (is.character(url) && length(url) == 1L && !is.na(url) &&
-       startsWith(url, "imaging+dataset://")) ||
+       (startsWith(url, "imaging+dataset://") || startsWith(url, "imaging+collection://"))) ||
+        identical(format, "dsimaging-collection:1") ||
         .is_imaging_dataset_format_locator(format)
     },
     #' @description Create a resource client for the resource.

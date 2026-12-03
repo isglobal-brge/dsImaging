@@ -1,7 +1,8 @@
-test_that("MinIO webhook events upsert resource content hashes", {
+test_that("S3 webhook events upsert resource content hashes", {
   db_path <- tempfile(fileext = ".sqlite")
   withr::local_options(list(
     dsimaging.asset_db = db_path,
+    dsimagingstore.object_reader = function(...) charToRaw("payload"),
     dsimagingstore.resource_mapper = function(bucket, object_key) {
       paste(bucket, object_key, sep = ":")
     }
@@ -17,14 +18,14 @@ test_that("MinIO webhook events upsert resource content hashes", {
     )
   ))), auto_unbox = TRUE)
 
-  handled <- dsImaging:::.content_hash_handle_minio_event(payload)
+  handled <- dsImaging:::.content_hash_handle_s3_event(payload)
   expect_equal(nrow(handled), 1L)
-  expect_equal(handled$source, "etag_md5")
+  expect_equal(handled$source, "stream")
 
   row <- dsImaging:::.content_hash_get(
     "imaging-objects:lung1/indexes/content_hash_index.parquet")
-  expect_equal(row$content_hash, "0123456789abcdef0123456789abcdef")
-  expect_equal(row$source, "etag_md5")
+  expect_equal(row$content_hash, digest::digest(charToRaw("payload"),algo="sha256",serialize=FALSE))
+  expect_equal(row$source, "stream")
 })
 
 test_that("internal content hashing returns stable indexed values", {
@@ -47,6 +48,8 @@ test_that("mutating an object changes the indexed content hash", {
     dsimagingstore.resource_mapper = function(bucket, object_key) "lung1"
   ))
 
+  bytes <- "before"
+  withr::local_options(list(dsimagingstore.object_reader = function(...) charToRaw(bytes)))
   make_payload <- function(etag) {
     jsonlite::toJSON(list(Records = list(list(
       s3 = list(bucket = list(name = "imaging-objects"),
@@ -54,15 +57,16 @@ test_that("mutating an object changes the indexed content hash", {
     ))), auto_unbox = TRUE)
   }
 
-  dsImaging:::.content_hash_handle_minio_event(make_payload(
+  dsImaging:::.content_hash_handle_s3_event(make_payload(
     "11111111111111111111111111111111"))
   before <- dsImaging:::.content_hash_for_resource("lung1")
-  dsImaging:::.content_hash_handle_minio_event(make_payload(
+  bytes <- "after"
+  dsImaging:::.content_hash_handle_s3_event(make_payload(
     "22222222222222222222222222222222"))
   after <- dsImaging:::.content_hash_for_resource("lung1")
 
-  expect_equal(before$content_hash, "11111111111111111111111111111111")
-  expect_equal(after$content_hash, "22222222222222222222222222222222")
+  expect_equal(before$content_hash, digest::digest(charToRaw("before"),algo="sha256",serialize=FALSE))
+  expect_equal(after$content_hash, digest::digest(charToRaw("after"),algo="sha256",serialize=FALSE))
 })
 
 test_that("internal content hashing rejects direct S3 object probes", {

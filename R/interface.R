@@ -95,8 +95,7 @@ imagingDestroyDS <- function(handle_symbol) {
 .imaging_handle_from_resource_client <- function(client, symbol) {
   resource <- client$getResource()
   .validate_imaging_resource_object(resource)
-  parsed <- .validate_imaging_resource_location(
-    .parse_imaging_url(resource$url))
+  parsed <- .imaging_resource_selector(resource)$parsed
   dataset_id <- client$getDatasetId()
   if (!is.character(dataset_id) || length(dataset_id) != 1L ||
       !identical(dataset_id, parsed$dataset_id)) {
@@ -189,7 +188,7 @@ imagingDestroyDS <- function(handle_symbol) {
 
 #' Get the storage backend from an imaging handle
 #'
-#' Used by imaging analysis runners to access S3/MinIO dataset images.
+#' Used by imaging analysis runners to access S3 dataset images.
 #' The backend is stored when imagingInitDS creates the handle.
 #'
 #' @param handle_symbol Character; the symbol name of the imaging handle.
