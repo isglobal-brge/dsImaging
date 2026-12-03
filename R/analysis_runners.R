@@ -1,14 +1,21 @@
 # Module: Runner Registration
-# dsImaging registers its runners into DSHPC_HOME/runners/ at load time.
+# Administrators register runners explicitly after prepare(); optional compute
+# can also register lazily after its capability gate.
 # dsHPC reads the YAML and executes -- it never knows about dsImaging.
 
 #' Register dsImaging runners in DSHPC_HOME
 #'
-#' Called from .onLoad. Writes runner YAMLs with absolute paths to the
+#' Writes runner YAMLs with absolute paths to the
 #' dsImaging venvs and stable copies of the Python scripts.
 #'
 #' @keywords internal
-.register_imaging_analysis_runners <- function() {
+.register_imaging_analysis_runners <- function(capabilities = NULL) {
+  write_selected <- .write_runner_yaml
+  .write_runner_yaml <- function(runners_dir, name, config) {
+    if (!is.null(capabilities) && !.imaging_capabilities_for_runner(name) %in% capabilities)
+      return(invisible(NULL))
+    write_selected(runners_dir, name, config)
+  }
   # Default must match dsHPC's own default (.dshpc_home in dsHPC/R/zzz.R)
   # so that runner YAMLs land where the validator looks for them.
   dshpc_home <- getOption("dshpc.home",
@@ -75,7 +82,7 @@
     timeout_secs = 3600L,
     env = rosetta_mkl_env,
     allowed_params = c("settings_file", "mask_asset", "image_asset",
-                        "dataset_id", "worker_context", "label_channel", "force2D", "voxel_based",
+                        "dataset_id", "worker_context", "label_channel", "force2D", "settings_sha256",
                         "profile_name", "bin_width", "feature_classes",
                         "name", "normalize", "resampled_spacing", "image_types",
                         "selected_features", "image", "mask", "sample_id",
@@ -561,7 +568,7 @@
 #' directory and never overwritten in place.
 #'
 #' @keywords internal
-.stable_imaging_package_dir <- function(kind) {
+.stable_imaging_package_dir <- function(kind, filenames = NULL) {
   source_dir <- system.file(kind, package = "dsImaging")
   if (!nzchar(source_dir) || !dir.exists(source_dir))
     return(source_dir)
@@ -569,6 +576,7 @@
   files <- list.files(source_dir, recursive = TRUE, all.files = FALSE,
     full.names = TRUE, no.. = TRUE)
   files <- files[file.info(files)$isdir %in% FALSE]
+  if (!is.null(filenames)) files <- files[basename(files) %in% filenames]
   if (length(files) == 0) return(source_dir)
 
   rel <- sub(paste0("^", normalizePath(source_dir, winslash = "/", mustWork = TRUE),
@@ -642,7 +650,8 @@
 #' @keywords internal
 .imaging_container_config <- function(runner, args_template, command = "python") {
   images <- .imaging_analysis_option("container_images", list())
-  candidates <- list()
+  receipt <- .imaging_capability_receipt(.imaging_capabilities_for_runner(runner))
+  candidates <- if (!is.null(receipt$container)) list(receipt$container) else list()
   if (is.list(images) && !is.null(images[[runner]]))
     candidates <- c(candidates, list(images[[runner]]))
   candidates <- c(candidates, list(
@@ -665,8 +674,8 @@
   }
   list(
     image = image,
-    runtime = .imaging_analysis_option("container_runtime", "auto"),
-    pull = .imaging_analysis_option("container_pull", "missing"),
+    runtime = receipt$container_runtime %||% .imaging_analysis_option("container_runtime", "auto"),
+    pull = .imaging_analysis_option("container_pull", "never"),
     command = command,
     args_template = args_template
   )
@@ -686,6 +695,16 @@
 #' Write a runner YAML to DSHPC_HOME/runners/
 #' @keywords internal
 .write_runner_yaml <- function(runners_dir, name, config) {
+  capability <- .imaging_capabilities_for_runner(name)
+  receipt <- .imaging_capability_receipt(capability)
+  if (!is.null(receipt$python)) config$python <- receipt$python
+  definition <- tryCatch(.imaging_capability_manifest(capability, receipt$variant),
+    error = function(e) NULL)
+  if (!is.null(definition$variant) && name %in% unlist(definition$variant$runners)) {
+    scripts <- .stable_imaging_package_dir("python",
+      unlist(definition$variant$scripts, use.names = FALSE))
+    config$args_template[[1L]] <- file.path(scripts, basename(config$args_template[[1L]]))
+  }
   .assert_imaging_runner_permissions(
     runners_dir, "0770", "dsHPC runners directory", directory = TRUE)
   path <- file.path(runners_dir, paste0(name, ".yml"))

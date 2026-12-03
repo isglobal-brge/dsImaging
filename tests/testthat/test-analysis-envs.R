@@ -3,7 +3,8 @@ test_that("radiomics envs are listed", {
   expect_true(is.data.frame(envs))
   expect_true(nrow(envs) >= 4)
   expect_true("radiomics" %in% envs$framework)
-  expect_true("seg_totalseg" %in% envs$framework)
+  expect_true("segmentation_cpu" %in% envs$framework)
+  expect_true(all(c("configured", "installed", "validated", "enabled", "model_ready") %in% names(envs)))
 })
 
 test_that("worker processes can recover administrator path configuration", {
@@ -207,15 +208,18 @@ test_that("clinical runner images must be immutable", {
   )
 })
 
-test_that("bundled profile paths are materialised outside the package tree", {
+test_that("effective profile snapshots are materialised outside the package tree", {
   imaging_home <- tempfile("dsimaging_home")
   withr::local_options(list(dsimaging.analysis.home = imaging_home))
   on.exit(unlink(imaging_home, recursive = TRUE), add = TRUE)
 
-  path <- dsImaging:::.resolve_profile_path("aerts_signature_v1")
+  testthat::local_mocked_bindings(.validate_radiomics_settings_file = function(...) TRUE,
+    .package = "dsImaging")
+  path <- dsImaging:::.effective_radiomics_profile(
+    list(name = "aerts_signature_v1"), snapshot = TRUE)$settings_file
 
   expect_true(file.exists(path))
-  expect_match(path, file.path(imaging_home, "runtime", "profiles"),
+  expect_match(path, file.path(imaging_home, "runtime", "effective-profiles"),
     fixed = TRUE)
   expect_false(grepl("00LOCK|site-library", path))
 })

@@ -32,8 +32,10 @@ imagingCapabilitiesDS <- function() {
   list(
     dsimaging_version = as.character(utils::packageVersion("dsImaging")),
     profiles = .safe_public_identifiers(list_imaging_radiomics_profiles()),
+    capability_contract = "dsImaging-capability-1",
+    capabilities = doctor(),
     models = models,
-    runners = runners[, intersect(c("runner", "present"), names(runners)),
+    runners = runners[, intersect(c("runner", "present", "ready"), names(runners)),
                       drop = FALSE],
     admin_enabled = .radiomics_admin_enabled()
   )

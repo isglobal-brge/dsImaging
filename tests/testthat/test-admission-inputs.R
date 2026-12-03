@@ -209,5 +209,5 @@ test_that("capabilities list newly admitted runners without worker paths", {
   capabilities <- imagingCapabilitiesDS()
   expect_true(all(c("rt_convert", "rt_dose_plan", "wsi_tile",
     "monai_bundle_infer", "dicom_convert") %in% capabilities$runners$runner))
-  expect_setequal(names(capabilities$runners), c("runner", "present"))
+  expect_setequal(names(capabilities$runners), c("runner", "present", "ready"))
 })

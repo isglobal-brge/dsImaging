@@ -79,16 +79,5 @@ install_model <- function(provider, task, force = FALSE) {
 #'   manifest_sha256 and ready. Paths are for server administrators only.
 #' @export
 list_installed_models <- function() {
-  empty <- data.frame(name = character(), provider = character(), task = character(),
-    path = character(), installed_at = character(), manifest_sha256 = character(),
-    ready = logical(), stringsAsFactors = FALSE)
-  if (!dir.exists(.model_registry_path())) return(empty)
-  rows <- .model_bundle_command("list")
-  if (!length(rows)) return(empty)
-  do.call(rbind, lapply(rows, function(row) data.frame(
-    name = row$name %||% paste0(row$provider, "_", row$task),
-    provider = row$provider, task = row$task, path = row$path %||% NA_character_,
-    installed_at = row$installed_at %||% NA_character_,
-    manifest_sha256 = row$manifest_sha256 %||% NA_character_,
-    ready = isTRUE(row$ready), stringsAsFactors = FALSE)))
+  .imaging_list_models_r()
 }
