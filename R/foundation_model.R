@@ -1,9 +1,9 @@
 # Frozen CT foundation-model capability. No individual row is an aggregate result.
 
-.foundation_profiles <- c("pai_ct_historical_a21", "pai_ct_current_1f1c0c8",
+.foundation_profiles <- c("pai_ct_research_sitk_v1", "pai_ct_historical_a21", "pai_ct_current_1f1c0c8",
                           "pai_ct_synthetic_v1")
 
-.foundation_profile <- function(profile = "pai_ct_historical_a21") {
+.foundation_profile <- function(profile = "pai_ct_research_sitk_v1") {
   if (!is.character(profile) || length(profile) != 1L || is.na(profile) ||
       !profile %in% .foundation_profiles) stop("Unknown foundation-model profile.", call. = FALSE)
   path <- system.file("foundation-profiles", paste0(profile, ".json"), package = "dsImaging")
@@ -24,7 +24,8 @@
     args = c(system.file("python", "dsimaging_foundation.py", package = "dsImaging"),
       "--request", "{request_file}", "--output", "{output_dir}"),
     params = list(profile = dsHPC::ds_param("string", required = TRUE,
-      enum = if (synthetic) "pai_ct_synthetic_v1" else .foundation_profiles[1:2])),
+      enum = if (synthetic) "pai_ct_synthetic_v1" else
+        setdiff(.foundation_profiles, "pai_ct_synthetic_v1"))),
     inputs = c(list(patches = dsHPC::ds_input("foundation_patches")),
       if (!synthetic) list(model_manifest = dsHPC::ds_input("json"),
         model_registry = dsHPC::ds_input("json"), encoder = dsHPC::ds_input("model_weights"),
@@ -151,7 +152,7 @@
 #' volumes, performs the exact selected transform locally, and delegates only
 #' de-identified 50-cube tensors. Returns an opaque workflow, never feature rows.
 #' @param request_encoded Encoded request containing handle, image_asset,
-#'   profile and optional alias. Historical a21 preprocessing is the default.
+#'   profile and optional alias. Research SimpleITK preprocessing is the server default.
 #' @return Server-side workflow handle.
 #' @export
 imagingProcessFoundationModelDS <- function(request_encoded) {
@@ -161,7 +162,7 @@ imagingProcessFoundationModelDS <- function(request_encoded) {
     c("handle", "dataset_id", "image_asset", "profile", "alias"), "foundation request")
   context <- .imaging_authorized_request(req, owner_env)
   authorized <- context$authorized
-  profile <- .foundation_profile(req$profile %||% "pai_ct_historical_a21")
+  profile <- .foundation_profile(req$profile %||% "pai_ct_research_sitk_v1")
   image_asset <- .imaging_safe_name(req$image_asset %||% "images", "image_asset")
   alias <- .imaging_safe_name(req$alias, "alias", required = FALSE)
   .register_foundation_model_runners()

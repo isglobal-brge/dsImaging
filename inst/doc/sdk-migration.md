@@ -67,10 +67,16 @@ Dropbox head was not found. The recipe is metadata, not permission to redistribu
 the weights. Provision permitted artifacts at the site; no model is downloaded
 during inference or package installation.
 
-The default `pai_ct_historical_a21` reproduces the historical transform sequence:
-1 mm resampling, clipped [-1024, 3072] to [0, 1] scaling, LPS orientation,
-seed crop, transpose and padding to 50 cubed. `pai_ct_current_1f1c0c8` explicitly
-selects the pinned current-upstream normalization/order. Full-volume resampling
+The server default `pai_ct_research_sitk_v1` reproduces the released features
+using native-grid SimpleITK float32 linear resampling, an LPS seed crop, patch
+orientation, raw-HU padding and `(HU+1024)/3072` normalization. Upgrade dsImagingClient alongside the server: older clients reject the new
+profile identifier. Re-prepare the
+capability with the updated lock (adds SimpleITK 2.2.1); drain old jobs before
+upgrading. Existing `pai_ct_historical_a21` and `pai_ct_current_1f1c0c8` profile
+hashes and behavior remain unchanged for replay, but neither matches the
+released tables. The new profile changes derivation identity: rerun old feature
+extractions and never pool profiles. See `foundation-model.md` and the pod gate.
+Full-volume resampling
 stays at the site so pre-cropping cannot alter its grid. Only final header-free
 patches and job pseudonyms are delegated; identifiers, physical coordinates and
 inverse mappings remain local. The frozen head returns death risk as one minus

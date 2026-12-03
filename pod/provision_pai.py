@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Provision the frozen CPU adapter on a roomy pod; never call on the shared host."""
+"""Provision the pinned CPU adapter in an explicitly selected fresh directory."""
 import argparse
 import hashlib
 import json
@@ -19,6 +19,16 @@ def sha(path):
     return value.hexdigest()
 
 
+def validate_inventory(inventory):
+    """Reject incomplete pins before creating a runtime or downloading bytes."""
+    for spec in inventory["packages"]:
+        artifact = spec["artifacts"][0]
+        if type(artifact.get("size")) is not int or artifact["size"] <= 0:
+            raise ValueError("Missing positive wheel size: " + spec["name"])
+        if len(artifact.get("sha256", "")) != 64:
+            raise ValueError("Missing wheel digest: " + spec["name"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--destination", type=Path, required=True)
@@ -35,6 +45,7 @@ def main():
         raise SystemExit("Choose a fresh destination; this script never overwrites a runtime.")
     package = Path(__file__).resolve().parents[1]
     inventory = json.loads((package / "inst/capabilities/locks/foundation-pai-cpu.json").read_text())
+    validate_inventory(inventory)
     if sys.version_info[:2] != (3, 11):
         raise SystemExit("Use CPython 3.11 for the hash-pinned pod runtime.")
     destination.mkdir(parents=True)
@@ -43,6 +54,7 @@ def main():
     for package_spec in inventory["packages"]:
         artifact = package_spec["artifacts"][0]
         target = wheelhouse / artifact["filename"]
+        print("Fetching pinned " + artifact["filename"], flush=True)
         # These are explicit pinned package URLs, never a floating pip resolver.
         with urllib.request.urlopen(artifact["url"], timeout=120) as source, open(target, "wb") as out:
             remaining = artifact["size"]
@@ -59,7 +71,7 @@ def main():
     environment = destination / "venv"
     venv.create(environment, with_pip=True)
     python = environment / "bin/python"
-    subprocess.run([str(python), "-m", "pip", "install", "--no-index", "--no-deps", "--require-hashes",
+    subprocess.run([str(python), "-m", "pip", "install", "--no-cache-dir", "--no-index", "--no-deps", "--require-hashes",
                     "--find-links", str(wheelhouse), "-r",
                     str(package / "inst/capabilities/locks/foundation-pai-cpu.txt")], check=True, timeout=900)
     subprocess.run([str(python), "-m", "pip", "check"], check=True, timeout=60)

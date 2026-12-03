@@ -8,13 +8,15 @@ test_that("foundation stand-in exercises crop, minimisation, head and bundle rej
   expect_equal(result$status, 0L, info = result$stderr)
 })
 
-test_that("foundation profiles are immutable and historical by default", {
+test_that("foundation profiles are immutable and research is the server default", {
   profile <- dsImaging:::.foundation_profile()
-  expect_identical(profile$profile, "pai_ct_historical_a21")
+  expect_identical(profile$profile, "pai_ct_research_sitk_v1")
   expect_match(profile$preprocessing_sha256, "^[a-f0-9]{64}$")
   expect_error(dsImaging:::.foundation_profile("latest"), "Unknown")
   expect_false(identical(profile$preprocessing_sha256,
     dsImaging:::.foundation_profile("pai_ct_current_1f1c0c8")$preprocessing_sha256))
+  expect_identical(dsImaging:::.foundation_profile("pai_ct_historical_a21")$preprocessing_sha256,
+    "7a494730e1dc7263efb34d7e0bab53fc283dad8790f888a36e1ea53dc2ee54d1")
 })
 
 test_that("foundation capability supports only an explicitly prepared stand-in", {

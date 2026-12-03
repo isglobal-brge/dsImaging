@@ -60,5 +60,5 @@
     }
   ],
   "model_recipes": "model-recipe.schema.json",
-  "parity_gate": "Historical transform recipe is frozen; real feature/prediction parity requires pod/run_pai_parity.py. Synthetic tests establish no clinical or inference parity."
+  "parity_gate": "Research SimpleITK preprocessing targets the released feature tables; package a21 and 1f1c0c8 remain separate comparators. Real feature/prediction parity requires pod/run_pai_parity.py --mode research. Synthetic tests establish no clinical or inference parity."
 }

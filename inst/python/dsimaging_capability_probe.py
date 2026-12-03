@@ -39,10 +39,11 @@ def smoke(kind, torch_variant):
         import itk
         import monai
         import nibabel
+        import SimpleITK
         from monai.networks.nets import resnet50
-        from dsimaging_foundation import profile_sha256, HISTORICAL
+        from dsimaging_foundation import profile_sha256, RESEARCH
         assert torch.version.cuda is None, "The prepared foundation CPU lock requires CPU Torch"
-        assert len(profile_sha256(HISTORICAL)) == 64
+        assert len(profile_sha256(RESEARCH)) == 64
         # Architecture and preprocessing imports are checked without allocating
         # the 738MB encoder or claiming a real-weight numerical parity result.
         return

@@ -329,6 +329,19 @@
       ]
     },
     {
+      "name": "simpleitk",
+      "version": "2.2.1",
+      "artifacts": [
+        {
+          "filename": "SimpleITK-2.2.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/36/84/955a50535c88d10ee40c5275695d775235e07f67d3c996b85c5ea1d8a722/SimpleITK-2.2.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "9a19d1fadeb1c7ad6454e3a0b5dc375bcca8d2d84b25d9ca5bd9897cc26d7e22",
+          "size": 52728744,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
       "name": "sympy",
       "version": "1.13.1",
       "artifacts": [
@@ -347,6 +360,7 @@
       "artifacts": [
         {
           "filename": "torch-2.5.1+cpu-cp311-cp311-linux_x86_64.whl",
+          "size": 174729454,
           "url": "https://download-r2.pytorch.org/whl/cpu/torch-2.5.1%2Bcpu-cp311-cp311-linux_x86_64.whl",
           "sha256": "07d7c9e069123d5af08b0cf0013d74f680b2d8be7d9e2cf561a52c90c55d9409",
           "packagetype": "bdist_wheel"

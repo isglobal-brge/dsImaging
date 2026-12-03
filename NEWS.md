@@ -5,11 +5,17 @@
   with idempotent publication. External output is accepted only through dsHPC's
   signed completion verification. See `inst/doc/sdk-migration.md` before rollout.
 * Add the `foundation-model` capability for frozen Pai CT embeddings and the
-  released logistic head. Historical a21 preprocessing is the default; current
-  upstream preprocessing and a synthetic stand-in are explicit alternatives.
+  released logistic head. The research SimpleITK pipeline is the server default;
+  the two package API profiles and a synthetic stand-in remain explicit alternatives.
   Site-local preprocessing emits only de-identified 50-cube patches for
   delegation. Complete 4096-feature vectors and death-risk scores remain assets
   at the site. Real-weight numerical parity remains a required pod-side gate.
+* Correct Pai released-feature replication with native-grid float32 SimpleITK
+  resampling and the research normalization order. Preserve existing profile
+  hashes for replay; upgrade dsImagingClient alongside the server for the new profile.
+  Add SimpleITK to the CPU lock and repair the missing Torch wheel size.
+  See `inst/doc/sdk-migration.md` and `pod/README.md` for re-preparation and
+  the unchanged feature/risk parity tolerances.
 * Add administrator-frozen per-site AUC with DeLong SE, Cox HR, Harrell C with
   infinitesimal-jackknife SE, and coarse fixed-grid KM summaries. New aggregate
   `imagingEvaluateDS` reauthorizes Resources and enforces a durable roster ledger,
