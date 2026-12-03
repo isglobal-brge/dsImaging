@@ -13,7 +13,7 @@
 )
 }
 \description{
-Also performs disclosure check: blocks creation if the dataset has
-fewer samples than the nfilter threshold.
+Checks resource integrity and the patient mapping. Aggregate methods apply
+standard disclosure thresholds when information is returned to the client.
 }
 \keyword{internal}

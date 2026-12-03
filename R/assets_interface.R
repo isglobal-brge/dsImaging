@@ -83,19 +83,13 @@ imagingLineageDS <- function(asset_id) {
 #'
 #' DataSHIELD ASSIGN method. Loads a published feature-table-like imaging
 #' asset into the server session as a data.frame, after validating the complete
-#' sample roster and distinct-patient threshold used for imaging resources.
+#' sample-to-patient roster of the authorized imaging resource.
 #'
-#' Unchanged exports containing the original sample key and manifest-declared
-#' label can be consumed directly by dsFlower in the same session, including
-#' lossless conversion to an Arrow Table/RecordBatch that preserves export row
-#' order. The admitted patient mapping remains private. Reordered copies,
-#' subsets, changed values, missing structural columns,
-#' ambiguous provenance and revoked source handles cannot regain a training
-#' view. For clinical joins use \code{imagingFeatureViewDS()}.
-#'
-#' Supported asset kinds are \code{radiomics_collection},
-#' \code{feature_table}, \code{qc_table}, \code{dose_table}, and
-#' \code{embedding_table}.
+#' Assigns one row per patient, including the patient key for ds.merge.
+#' Repeated scans use the lexicographically first sample by default. Choose
+#' scans = "mean" to average numeric measurements within each patient, or
+#' scans = "error" to require a single scan. Non-numeric values must agree
+#' when averaging. Voxel assets assign ROI measurements, never pixel arrays.
 #'
 #' @param handle_symbol Character; initialized imaging handle.
 #' @param asset_id_or_alias Character; asset id or dataset-level alias.
@@ -105,23 +99,30 @@ imagingLineageDS <- function(asset_id) {
 #'   columns are never copied into the analysis table.
 #' @param syntactic_names Logical; if TRUE, repair column names with
 #'   \code{make.names(..., unique = TRUE)} for formula-based DataSHIELD models.
-#' @return A data.frame for assignment in the DataSHIELD session.
+#' @param scans Repeated-scan rule: first (default), mean, or error.
+#' @return A plain patient-level data.frame for assignment in the server session.
 #' @export
 imagingLoadAssetDS <- function(handle_symbol, asset_id_or_alias, columns = NULL,
                                include_metadata = FALSE,
-                               syntactic_names = FALSE) {
+                               syntactic_names = FALSE, scans = "first") {
   .dsimaging_require_literal_arguments()
   asset_id_or_alias <- .imaging_resolve_asset_argument(asset_id_or_alias)
   columns <- .decode_imaging_columns_arg(columns)
   owner_env <- parent.frame()
-  authorized <- .authorized_imaging_dataset(
-    handle_symbol, owner_env = owner_env)
-  loaded <- .imaging_load_asset(authorized, asset_id_or_alias, columns,
-    include_metadata, syntactic_names, return_export_metadata = TRUE)
-  data <- loaded$data
+  authorized <- .authorized_imaging_dataset(handle_symbol, owner_env = owner_env)
+  data <- .imaging_load_asset(authorized, asset_id_or_alias,
+    include_metadata = include_metadata)
+  data <- .imaging_patient_frame(data, authorized, scans)
+  patient <- authorized$privacy$privacy_unit_col
+  if (!is.null(columns)) {
+    if (any(!columns %in% names(data))) stop("Requested columns not found.", call. = FALSE)
+    data <- data[, unique(c(patient, columns)), drop = FALSE]
+  }
+  original_names <- names(data)
+  if (isTRUE(syntactic_names)) names(data) <- make.names(names(data), unique = TRUE)
   .mark_imaging_feature_table_export(owner_env)
   .register_imaging_feature_table_export(data, authorized, handle_symbol,
-    owner_env, syntactic_names, loaded$original_names)
+    owner_env, syntactic_names, original_names)
   data
 }
 
@@ -165,16 +166,18 @@ imagingLoadAssetDS <- function(handle_symbol, asset_id_or_alias, columns = NULL,
   }
 
   supported <- c("radiomics_collection", "feature_table", "qc_table",
-                 "dose_table", "embedding_table")
+                 "dose_table", "embedding_table", "voxel_map_root")
   if (!asset$kind %in% supported) {
     stop("Requested imaging asset is not a loadable feature table.",
          call. = FALSE)
   }
 
-  df <- tryCatch(
-    .read_feature_asset(asset, dataset_id, resolved = authorized),
-    error = function(e) stop("Imaging feature asset is unavailable.",
-                             call. = FALSE))
+  df <- if (identical(asset$kind, "voxel_map_root")) {
+    .imaging_map_measurements(authorized, asset)
+  } else {
+    tryCatch(.read_feature_asset(asset, dataset_id, resolved = authorized),
+      error = function(e) stop("Imaging feature asset is unavailable.", call. = FALSE))
+  }
   dose_config <- list()
   if (identical(asset$kind, "dose_table")) {
     provenance <- tryCatch(jsonlite::fromJSON(asset$provenance_json,
@@ -550,7 +553,7 @@ promote_asset_alias <- function(dataset_id, alias, asset_id) {
     stop("Imaging feature asset is not the complete admitted collection.",
          call. = FALSE)
   }
-  .assert_min_privacy_units(length(unique(privacy_ids)), context = context)
+  invisible(TRUE)
 }
 
 #' Validate the bounded long-form dose table without changing other tables.

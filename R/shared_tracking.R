@@ -24,11 +24,19 @@
   capabilities <- sort(unique(unlist(capabilities, use.names = FALSE)))
   seals <- stats::setNames(lapply(capabilities, .imaging_capability_identity),
                           capabilities)
-  identity <- compute_derivation_hash(contract = "dsimaging-runtime-v3",
+  # prepare() already seals the executable, libraries, model and scripts.
+  # dsHPC optionally adds an operator-wide revision. Its absence is supported:
+  # dsHPC still seals runner/package configuration and disables its own cache.
+  revision <- tryCatch(dsHPC::hpcRuntimeIdentityInternal(unit_selection),
+    error = function(e) {
+      if (identical(conditionMessage(e), "Immutable dsHPC runtime revision is not configured.")) return(NULL)
+      stop(e)
+    })
+  identity <- compute_derivation_hash(contract = "dsimaging-runtime-v4",
     capabilities = seals, execution_unit = unit_selection,
     dsImaging = as.character(utils::packageVersion("dsImaging")),
     dsHPC = as.character(utils::packageVersion("dsHPC")),
-    runtime_revision = dsHPC::hpcRuntimeIdentityInternal(unit_selection))
+    runtime_revision = revision)
   if (!is.character(identity) || length(identity) != 1L || is.na(identity) ||
       !grepl("^[0-9a-f]{64}$", identity)) {
     stop("Imaging runtime identity is unavailable.", call. = FALSE)

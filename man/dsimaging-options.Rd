@@ -18,7 +18,6 @@ additionally support \verb{dsimaging.analysis.<name>} and
 \item \code{dsimaging.asset_db}: SQLite asset catalog path.
 \item \code{dsimaging.data_dir}: default state directory. Defaults to
 \verb{/var/lib/dsimaging}.
-\item \code{dsimaging.venv_root}: Python venv root for lightweight imaging utilities.
 }
 }
 
@@ -47,17 +46,15 @@ submit claims are returned to pending. Defaults to 3600 seconds.
 
 \section{Containerized clinical imaging runners}{
 
-Runners may use local Python environments or container images. Container
-options are written into dsHPC runner YAML and interpreted by dsHPC:
+Prepared host runtimes are supported. Standalone container receipts remain
+disabled until the SDK input/model contract is validated. Legacy overrides
+are checked against the installed receipt; they cannot select unprepared code:
 \itemize{
 \item \code{dsimaging.analysis.container_images}: named list mapping runner names to
 image references.
 \item \verb{dsimaging.analysis.container_image_<runner>}: per-runner image.
 \item \code{dsimaging.analysis.container_image}: fallback image.
-\item \code{dsimaging.analysis.container_runtime}: \code{"auto"}, \code{"docker"}, \code{"podman"},
-\code{"apptainer"}, \code{"singularity"}, or \code{"none"}.
-\item \code{dsimaging.analysis.container_pull}: \code{"missing"}, \code{"always"}, or
-\code{"never"}.
+The prepared receipt selects the container runtime; implicit pulls are disabled.
 }
 }
 
@@ -66,8 +63,7 @@ image references.
 dsImaging does not run heavy work directly. Configure dsHPC with
 \code{dshpc.executor_backend}, \code{dshpc.backend_path_mappings},
 \code{dshpc.backend_gpu_count}, and related options to choose embedded,
-Slurm, external, or containerized execution. Reusable derivations require
-\code{dshpc.runtime_revision}, a lowercase SHA-256 identifying the exact
-executable/container/model bundle (or the equivalent field on a selected
-execution unit).
+Slurm, external, or containerized execution. \code{dshpc.runtime_revision} is an
+optional operator-wide SHA-256 seal. Prepared capability identities suffice
+for default imaging derivations; dsHPC manages its own cache policy.
 }

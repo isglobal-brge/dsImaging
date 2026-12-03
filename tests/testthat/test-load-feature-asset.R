@@ -40,9 +40,9 @@ test_that("imagingLoadAssetDS loads radiomics collection feature tables", {
   expect_equal(nrow(df), 3L)
   expect_equal(df$original_firstorder_Mean, c(1.1, 2.2, 3.3))
 
-  columns <- c("sample_id", "original_firstorder_Mean")
+  columns <- c("patient_id", "sample_id", "original_firstorder_Mean")
   subset <- dsImaging:::imagingLoadAssetDS("img", asset_id, columns = columns)
-  expect_equal(names(subset), c("sample_id", "original_firstorder_Mean"))
+  expect_equal(names(subset), c("patient_id", "sample_id", "original_firstorder_Mean"))
   expect_error(imagingLoadAssetDS(
     "img", asset_id, include_metadata = TRUE),
     "metadata is unavailable")
@@ -98,14 +98,14 @@ test_that("imagingLoadAssetDS can join dataset metadata", {
     include_metadata = TRUE
   )
   expect_equal(names(df), c(
-    "sample_id", "original_firstorder_Energy", "deadstatus_event"
+    "patient_id", "sample_id", "original_firstorder_Energy", "deadstatus_event"
   ))
-  expect_false(any(c("patient_id", "age") %in% names(df)))
+  expect_false("age" %in% names(df))
 
-  columns <- c("sample_id", "deadstatus_event")
+  columns <- c("patient_id", "sample_id", "deadstatus_event")
   subset <- dsImaging:::imagingLoadAssetDS(
     "img", asset_id, columns = columns, include_metadata = TRUE)
-  expect_equal(names(subset), c("sample_id", "deadstatus_event"))
+  expect_equal(names(subset), c("patient_id", "sample_id", "deadstatus_event"))
 
   repaired <- dsImaging:::imagingLoadAssetDS(
     "img", asset_id,
@@ -113,7 +113,7 @@ test_that("imagingLoadAssetDS can join dataset metadata", {
     syntactic_names = TRUE
   )
   expect_equal(names(repaired), c(
-    "sample_id", "original_firstorder_Energy", "deadstatus_event"
+    "patient_id", "sample_id", "original_firstorder_Energy", "deadstatus_event"
   ))
 })
 
@@ -166,7 +166,7 @@ test_that("feature loading rejects arbitrary subsets and cross-dataset assets", 
   db_path <- tempfile(fileext = ".sqlite")
   withr::local_options(list(
     dsimaging.asset_db = db_path,
-    dsimaging.nfilter.subset = 3L
+    nfilter.subset = 3L
   ))
   metadata_path <- tempfile(fileext = ".csv")
   utils::write.csv(data.frame(
@@ -228,7 +228,7 @@ test_that("feature loading rejects duplicate rows even with the full roster", {
   db_path <- tempfile(fileext = ".sqlite")
   withr::local_options(list(
     dsimaging.asset_db = db_path,
-    dsimaging.nfilter.subset = 3L
+    nfilter.subset = 3L
   ))
   metadata_path <- tempfile(fileext = ".csv")
   utils::write.csv(data.frame(
@@ -255,7 +255,7 @@ test_that("inactive feature assets cannot be loaded by raw ID", {
   db_path <- tempfile(fileext = ".sqlite")
   withr::local_options(list(
     dsimaging.asset_db = db_path,
-    dsimaging.nfilter.subset = 3L
+    nfilter.subset = 3L
   ))
   metadata_path <- tempfile(fileext = ".csv")
   utils::write.csv(data.frame(
@@ -285,7 +285,7 @@ test_that("private assets require a session grant even for the same OS user", {
   withr::local_envvar(USER = "shared-node-user")
   withr::local_options(list(
     dsimaging.asset_db = db_path,
-    dsimaging.nfilter.subset = 3L
+    nfilter.subset = 3L
   ))
   metadata_path <- tempfile(fileext = ".csv")
   utils::write.csv(data.frame(
@@ -326,7 +326,7 @@ test_that("asset catalogs and loads are isolated by immutable collection seal", 
   feature_path <- tempfile(fileext = ".csv")
   withr::local_options(list(
     dsimaging.asset_db = db_path,
-    dsimaging.nfilter.subset = 3L
+    nfilter.subset = 3L
   ))
   utils::write.csv(data.frame(
     sample_id = paste0("case00", 1:3),
@@ -364,7 +364,7 @@ test_that("feature schemas and catalog kinds cannot carry private strings", {
   feature_path <- tempfile(fileext = ".csv")
   withr::local_options(list(
     dsimaging.asset_db = db_path,
-    dsimaging.nfilter.subset = 3L
+    nfilter.subset = 3L
   ))
   utils::write.csv(data.frame(
     sample_id = paste0("case00", 1:3),
@@ -400,7 +400,7 @@ test_that("metadata loading exposes only the manifest-declared label", {
   db_path <- tempfile(fileext = ".sqlite")
   withr::local_options(list(
     dsimaging.asset_db = db_path,
-    dsimaging.nfilter.subset = 3L
+    nfilter.subset = 3L
   ))
   metadata_path <- tempfile(fileext = ".csv")
   utils::write.csv(data.frame(
@@ -423,7 +423,7 @@ test_that("metadata loading exposes only the manifest-declared label", {
     visibility = "global", collection_seal = strrep("a", 64))
 
   loaded <- imagingLoadAssetDS("img", asset_id, include_metadata = TRUE)
-  expect_named(loaded, c("sample_id", "feature", "declared_label"))
+  expect_named(loaded, c("patient_id", "sample_id", "feature", "declared_label"))
   columns <- c("sample_id", "undeclared_outcome")
   expect_error(imagingLoadAssetDS("img", asset_id,
     columns = columns,
@@ -456,7 +456,7 @@ test_that("the analyst catalog discovers only global assets", {
   db_path <- tempfile(fileext = ".sqlite")
   withr::local_options(list(
     dsimaging.asset_db = db_path,
-    dsimaging.nfilter.subset = 3L
+    nfilter.subset = 3L
   ))
   metadata_path <- tempfile(fileext = ".csv")
   utils::write.csv(data.frame(

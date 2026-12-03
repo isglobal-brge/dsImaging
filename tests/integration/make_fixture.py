@@ -14,14 +14,14 @@ def table(path, rows):
         writer.writerows(rows)
 
 
-def create(root, dataset, kind):
+def create(root, dataset, kind, n=None):
     root.mkdir(parents=True)
     image_root = root / "images"
     image_root.mkdir()
     mask_root = root / "masks"
     mask_root.mkdir()
     rows, manifests, images, masks = [], [], [], []
-    n = 40 if kind == "foundation" else 4
+    n = n if n is not None else (40 if kind == "foundation" else 4)
     for index in range(n):
         sample = dataset + "_scan_%02d" % index
         patient = dataset + "_person_%02d" % index

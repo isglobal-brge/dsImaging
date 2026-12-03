@@ -26,69 +26,34 @@ test_that("all voxel options and explicit PyRadiomics sections are validated", {
   expect_null(explicit$document$pyradiomics$setting$binCount)
 })
 
-test_that("voxel aggregate gates count patients and give scans equal within-patient weight", {
-  withr::local_options(list(dsimaging.nfilter.subset = 3L, dsimaging.nfilter.tab = 3L))
-  values <- c(rep(10, 100), 20, 30, 40)
-  patients <- c(rep("a", 100), "b", "c", "d")
-  entry <- list(features = "original_firstorder_Mean", statistics = "mean",
-    roster = list(privacy_ids = patients), settings_hash = strrep("a", 64),
-    policy = list(min_patients = 3L, min_distinct = 3L, max_fraction = .5),
-    data = data.frame(patient = patients, feature = "original_firstorder_Mean",
-      statistic = "mean", value = values))
-  result <- dsImaging:::.imaging_map_summary_compute(entry)
-  expect_equal(result$estimates$patient_mean, 25)
-  expect_named(result, c("status", "definition", "effective_settings_fingerprint", "estimates"))
-  expect_named(result$estimates, c("feature", "roi_statistic", "patient_mean"))
-  small <- entry; small$roster$privacy_ids <- rep(c("a", "b"), 52)
-  small$data$patient <- rep(c("a", "b"), length.out = nrow(small$data))
-  missing <- entry; missing$data$value[1] <- NA_real_
-  dominant <- entry; dominant$data$value[103] <- 10000
-  constant <- entry; constant$data$value[] <- 2
-  for (bad in list(small, missing, dominant, constant))
-    expect_identical(dsImaging:::.imaging_map_summary_compute(bad), list(status = "suppressed"))
-  withr::local_options(list(dsimaging.nfilter.subset = 5L))
-  expect_identical(dsImaging:::.imaging_map_summary_compute(entry), list(status = "suppressed"))
-  withr::local_options(list(dsimaging.nfilter.subset = 3L, nfilter.subset = 5L))
-  expect_identical(dsImaging:::.imaging_map_summary_compute(entry), list(status = "suppressed"))
-})
-
-test_that("frozen ROI protocols reject aliases, overlap, mutation and lost authorization", {
+test_that("voxel measurements load as private assignable rows without registration", {
   withr::local_options(list(dsimaging.asset_db = tempfile(fileext = ".sqlite")))
   root <- withr::local_tempdir()
   metadata <- file.path(root, "samples.csv")
-  utils::write.csv(data.frame(sample_id = paste0("scan", 1:4), patient_id = paste0("patient", 1:4)), metadata, row.names = FALSE)
+  utils::write.csv(data.frame(sample_id = paste0("scan", 1:4), patient_id = c("a", "a", "b", "c"), label=c("case","case","control","case")), metadata, row.names = FALSE)
   env <- new.env(parent = globalenv())
-  assign_test_imaging_handle(metadata, env = env)
-  document <- list(effective_settings_hash = strrep("c", 64), samples = lapply(1:4, function(i)
-    list(sample_id = paste0("scan", i), maps = list(original_firstorder_Mean = list(roi = list(mean = 10*i))))))
-  source <- list(identity = "private", hash = "private-hash", doc = document)
-  testthat::local_mocked_bindings(.imaging_map_summary_source = function(...) source, .package = "dsImaging")
-  imaging_map_summary_register("roi", "img", "asset", "original_firstorder_Mean",
-    statistics = "mean", owner_env = env, min_patients = 3)
-  expect_silent(imaging_map_summary_register("roi", "img", "asset", "original_firstorder_Mean",
-    statistics = "mean", owner_env = env, min_patients = 3))
-  expect_error(imaging_map_summary_register("alias", "img", "asset", "original_firstorder_Mean",
-    statistics = "mean", owner_env = env, min_patients = 3), "ledger")
-  env2 <- new.env(parent = globalenv())
-  assign_test_imaging_handle(metadata, dataset_id = "overlap", env = env2)
-  expect_error(imaging_map_summary_register("overlap", "img", "asset", "original_firstorder_Mean",
-    statistics = "mean", owner_env = env2, min_patients = 3), "overlapping")
-  value <- eval(quote(imagingMapSummaryDS("img", "roi")), env)
-  expect_identical(value$status, "ok")
-  expect_equal(value$estimates$patient_mean, 25)
-  source$hash <- "tampered"
-  expect_error(eval(quote(imagingMapSummaryDS("img", "roi")), env), "unavailable or unauthorized")
-  source$hash <- "private-hash"
-  rm("img", envir = env)
-  expect_error(eval(quote(imagingMapSummaryDS("img", "roi")), env), "unavailable or unauthorized")
-})
-
-test_that("map source assets are excluded from all patient-table assignment routes", {
-  expect_equal(dsImaging:::.asset_kind("voxel_map_root"), "voxel_map_root")
-  desc <- read.dcf(system.file("DESCRIPTION", package = "dsImaging"))
-  expect_match(desc[, "AggregateMethods"], "imagingMapSummaryDS")
-  expect_false(grepl("imaging_map_summary_register|imagingResolveReference", desc[, "AggregateMethods"]))
-  expect_false(grepl("imaging_map_summary_register|imagingResolveReference", desc[, "AssignMethods"]))
+  assign_test_imaging_handle(metadata, env = env, label_col="label")
+  doc <- list(samples = lapply(1:4, function(i) list(sample_id = paste0("scan", i),
+    maps = list(original_firstorder_Mean = list(roi = list(mean = 10*i, q25 = i, q50 = 2*i, q75 = 3*i))))))
+  testthat::local_mocked_bindings(.imaging_voxel_manifest = function(...) doc, .package = "dsImaging")
+  authorized <- dsImaging:::.authorized_imaging_dataset("img", owner_env = env)
+  rows <- dsImaging:::.imaging_map_measurements(authorized, list(path_or_root = root))
+  patients <- dsImaging:::.imaging_patient_frame(rows, authorized, "mean")
+  expect_identical(class(patients), "data.frame")
+  expect_equal(patients$patient_id, c("a", "b", "c"))
+  expect_equal(patients$original_firstorder_Mean_mean, c(15, 30, 40))
+  expect_equal(patients$original_firstorder_Mean_q50, c(3, 6, 8))
+  expect_false(any(c("path", "maps", "image") %in% names(patients)))
+  db <- dsImaging:::.asset_db_connect()
+  on.exit(dsImaging:::.asset_db_close(db), add=TRUE)
+  asset <- dsImaging:::.asset_register(db, "lung", "voxel_map_root", root,
+    visibility="global", collection_seal=strrep("a",64))
+  assigned <- eval(substitute(imagingLoadAssetDS("img", ASSET, include_metadata=TRUE),
+    list(ASSET=asset)), envir=env)
+  expect_named(assigned, c("patient_id", "sample_id", "original_firstorder_Mean_mean",
+    "original_firstorder_Mean_q25", "original_firstorder_Mean_q50", "original_firstorder_Mean_q75", "label"))
+  expect_equal(assigned$label, c("case","control","case"))
+  expect_equal(assigned$original_firstorder_Mean_mean,c(10,30,40))
 })
 
 test_that("voxel maps match direct PyRadiomics with sensitive settings and source geometry", {

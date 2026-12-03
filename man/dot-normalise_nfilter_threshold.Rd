@@ -2,13 +2,11 @@
 % Please edit documentation in R/disclosure.R
 \name{.normalise_nfilter_threshold}
 \alias{.normalise_nfilter_threshold}
-\title{Validate a DataSHIELD count threshold without allowing configuration to
-weaken the minimum privacy floor.}
+\title{Validate a standard DataSHIELD count threshold; use its default if malformed.}
 \usage{
 .normalise_nfilter_threshold(value, fallback = 3L)
 }
 \description{
-Validate a DataSHIELD count threshold without allowing configuration to
-weaken the minimum privacy floor.
+Validate a standard DataSHIELD count threshold; use its default if malformed.
 }
 \keyword{internal}

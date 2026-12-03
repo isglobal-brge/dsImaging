@@ -25,6 +25,8 @@ def image_metrics(path):
     return {
         "size": "x".join(str(v) for v in img.GetSize()),
         "spacing": "x".join(f"{v:.6g}" for v in img.GetSpacing()),
+        "slice_count": int(img.GetSize()[-1]),
+        "voxel_size_mm3": float(np.prod(img.GetSpacing())),
         "image_min": float(np.min(arr)),
         "image_max": float(np.max(arr)),
         "image_mean": float(np.mean(arr)),
@@ -58,6 +60,53 @@ def mask_metrics(mask_path, image, image_arr):
     return out
 
 
+def segmentation_metrics(mask_path, reference_path):
+    """Binary foreground Dice and symmetric surface HD95 in millimetres.
+
+    Masks must share a physical grid; mismatches fail instead of silently
+    resampling. Both empty: Dice=1, HD95=0. One empty: Dice=0, HD95 missing.
+    """
+    import SimpleITK as sitk
+    import numpy as np
+
+    predicted = sitk.ReadImage(mask_path)
+    reference = sitk.ReadImage(reference_path)
+    if (predicted.GetSize() != reference.GetSize() or
+        not np.allclose(predicted.GetSpacing(), reference.GetSpacing()) or
+        not np.allclose(predicted.GetOrigin(), reference.GetOrigin()) or
+        not np.allclose(predicted.GetDirection(), reference.GetDirection())):
+        raise ValueError("Segmentation grids differ")
+    a = sitk.GetArrayFromImage(predicted) > 0
+    b = sitk.GetArrayFromImage(reference) > 0
+    total = int(a.sum()) + int(b.sum())
+    dice = 2.0 * int((a & b).sum()) / total if total else 1.0
+    if not a.any() or not b.any():
+        hd95 = 0.0 if not total else float("nan")
+    else:
+        def surface(mask):
+            padded = np.pad(mask, 1, constant_values=False)
+            inner = mask.copy()
+            for axis in range(mask.ndim):
+                for shift in (-1, 1):
+                    slices = [slice(1, -1)] * mask.ndim
+                    slices[axis] = slice(1 + shift, padded.shape[axis] - 1 + shift)
+                    inner &= padded[tuple(slices)]
+            return mask & ~inner
+
+        def distances_to(boundary):
+            image = sitk.GetImageFromArray(boundary.astype(np.uint8))
+            image.CopyInformation(predicted)
+            distances = sitk.SignedMaurerDistanceMap(image, insideIsPositive=False,
+                squaredDistance=False, useImageSpacing=True)
+            return np.abs(sitk.GetArrayFromImage(distances))
+
+        surface_a, surface_b = surface(a), surface(b)
+        ab = distances_to(surface_b)[surface_a]
+        ba = distances_to(surface_a)[surface_b]
+        hd95 = float(np.quantile(np.concatenate([ab, ba]), 0.95))
+    return {"dice": dice, "hd95_mm": hd95}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True)
@@ -66,6 +115,7 @@ def main():
 
     image_asset = cfg("image_asset", "images")
     mask_asset = cfg("mask_asset", "")
+    reference_asset = cfg("reference_mask_asset", "")
     try:
         images = dict((sid, path) for path, sid in mapped_sample_files(
             image_asset, "images", artifact_types=("image_root",),
@@ -75,6 +125,12 @@ def main():
             mask_asset, "masks", artifact_types=("mask_root",),
             extensions=MASK_EXTS,
         )) if mask_asset else {}
+        references = dict((sid, path) for path, sid in mapped_sample_files(
+            reference_asset, "reference_masks", artifact_types=("mask_root",),
+            extensions=MASK_EXTS,
+        )) if reference_asset else {}
+        if reference_asset and (set(references) != set(images) or set(masks) != set(images)):
+            raise RuntimeError("Complete paired masks are required")
     except RuntimeError:
         print("ERROR: Admitted imaging inputs are unavailable", file=sys.stderr)
         sys.exit(1)
@@ -89,6 +145,8 @@ def main():
         row["sample_id"] = sid
         if sid in masks:
             row.update(mask_metrics(masks[sid], img, arr))
+        if reference_asset:
+            row.update(segmentation_metrics(masks[sid], references[sid]))
         rows.append(row)
 
     all_fields = []

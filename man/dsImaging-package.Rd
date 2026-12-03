@@ -24,6 +24,7 @@ policy to the compute layer.
 
 Authors:
 \itemize{
+  \item David Sarrat González \email{david.sarrat@isglobal.org}
   \item Xavier Escribà-Montagut \email{xavier.escriba@isglobal.org}
   \item Juan R González \email{juanr.gonzalez@isglobal.org}
 }

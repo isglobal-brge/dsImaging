@@ -9,11 +9,11 @@ safe_metadata_distribution(counts, profile = NULL)
 \arguments{
 \item{counts}{Named integer vector (class -> count).}
 
-\item{profile}{Character; the active trust profile name.}
+\item{profile}{Ignored compatibility argument; standard nfilter options apply.}
 }
 \value{
 Named vector with safe counts, or NULL if hidden.
 }
 \description{
-Buckets or hides per-class counts depending on the trust profile.
+Withholds the table if any non-zero cell is below standard nfilter.tab.
 }

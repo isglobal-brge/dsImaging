@@ -11,63 +11,26 @@ test_that("public identifiers accept only bounded non-path tokens", {
   }
 })
 
-test_that("dsImaging privacy profile is independent with a safe legacy fallback", {
-  withr::local_options(list(
-    dsimaging.privacy_profile = NULL,
-    default.dsimaging.privacy_profile = NULL,
-    dsflower.privacy_profile = "clinical_hardened",
-    default.dsflower.privacy_profile = NULL
-  ))
-  expect_identical(dsImaging:::.get_active_profile(), "clinical_hardened")
-
-  options(dsimaging.privacy_profile = "trusted_internal")
-  expect_identical(dsImaging:::.get_active_profile(), "trusted_internal")
+test_that("only standard dsBase thresholds govern imaging metadata", {
+  withr::local_options(list(nfilter.subset = NULL, default.nfilter.subset = NULL,
+    nfilter.tab = NULL, default.nfilter.tab = NULL,
+    dsimaging.nfilter.subset = 999, dsimaging.nfilter.tab = 999,
+    dsimaging.privacy_profile = "clinical_hardened"))
+  expect_equal(dsImaging:::.get_nfilter_subset(), 3L)
+  expect_true(is.na(safe_metadata_count(2)))
+  expect_equal(safe_metadata_count(3), 3L)
+  expect_equal(safe_metadata_count(5), 5L)
+  expect_null(safe_metadata_distribution(c(rare = 2, common = 20)))
+  expect_equal(safe_metadata_distribution(c(absent = 0, common = 3)), c(absent = 0, common = 3))
+  options(nfilter.subset = 5, nfilter.tab = 4)
+  expect_true(is.na(safe_metadata_count(4)))
+  expect_null(safe_metadata_distribution(c(common = 3)))
+  options(nfilter.subset = 2)
+  expect_equal(safe_metadata_count(2), 2L)
 })
 
-test_that("bucketed metadata never returns exact low counts", {
-  withr::local_options(list(
-    dsimaging.privacy_profile = "clinical_default",
-    dsimaging.nfilter.subset = 3L,
-    dsimaging.nfilter.tab = 3L
-  ))
-  expect_true(is.na(safe_metadata_count(0L)))
-  expect_true(is.na(safe_metadata_count(1L)))
-  expect_true(is.na(safe_metadata_count(2L)))
-  expect_equal(safe_metadata_count(3L), 4L)
-  expect_equal(safe_metadata_count(5L), 8L)
-
-  distribution <- safe_metadata_distribution(c(rare = 2L, admitted = 3L))
-  expect_null(distribution)
-})
-
-test_that("invalid nfilter options cannot weaken the privacy floor", {
-  withr::local_options(list(
-    dsimaging.nfilter.subset = 0,
-    dsimaging.nfilter.tab = c(0, 1)
-  ))
-  expect_equal(dsImaging:::.nfilter_threshold(), 3L)
+test_that("malformed standard thresholds use defaults", {
+  withr::local_options(list(nfilter.subset = 0, nfilter.tab = c(1,2)))
   expect_equal(dsImaging:::.get_nfilter_subset(), 3L)
   expect_equal(dsImaging:::.get_nfilter_tab(), 3L)
-  expect_true(is.na(safe_metadata_count(2L)))
-  expect_null(safe_metadata_distribution(c(rare = 2L)))
-  expect_null(safe_metadata_distribution(c(missing = NA_integer_)))
-
-  options(dsimaging.nfilter.subset = 3.1,
-          dsimaging.nfilter.tab = Inf)
-  expect_equal(dsImaging:::.get_nfilter_subset(), 4L)
-  expect_equal(dsImaging:::.get_nfilter_tab(), 3L)
-})
-
-test_that("trusted profiles never bypass the DataSHIELD minimum cell size", {
-  withr::local_options(list(
-    dsimaging.nfilter.subset = 3L,
-    dsimaging.nfilter.tab = 3L
-  ))
-  for (profile in c("sandbox_open", "trusted_internal")) {
-    expect_true(is.na(safe_metadata_count(2L, profile = profile)))
-    expect_equal(safe_metadata_count(3L, profile = profile), 3L)
-    distribution <- safe_metadata_distribution(
-      c(rare = 2L, admitted = 3L), profile = profile)
-    expect_null(distribution)
-  }
 })

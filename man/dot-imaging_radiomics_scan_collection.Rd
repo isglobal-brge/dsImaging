@@ -10,7 +10,8 @@
   profile,
   visibility,
   resolved_override = NULL,
-  unit_selection = NULL
+  unit_selection = NULL,
+  expected_effective_settings_fingerprint = NULL
 )
 }
 \arguments{

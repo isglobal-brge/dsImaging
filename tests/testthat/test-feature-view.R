@@ -51,7 +51,7 @@ external_clinical_rows <- function(rows) {
 test_that("opaque feature views retain the exact patient roster", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   fixture <- feature_view_fixture(environment())
@@ -91,7 +91,7 @@ test_that("opaque feature views retain the exact patient roster", {
 test_that("encoded multi-column feature selections cross the expression boundary", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   fixture <- feature_view_fixture(environment())
@@ -111,13 +111,13 @@ test_that("encoded multi-column feature selections cross the expression boundary
 
   exported <- imagingLoadAssetDS("img", asset_id, encoded)
   expect_identical(
-    names(exported), c("radiomics_mean", "radiomics_energy"))
+    names(exported), c("patient_id", "radiomics_mean", "radiomics_energy"))
 })
 
 test_that("feature views safely join an external same-session clinical table", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   fixture <- feature_view_fixture(environment(), label_col = NULL)
@@ -175,7 +175,7 @@ test_that("feature views safely join an external same-session clinical table", {
 test_that("external clinical linkage is total and keeps the imaging roster", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   fixture <- feature_view_fixture(environment(), label_col = NULL)
@@ -231,7 +231,7 @@ test_that("external clinical linkage is total and keeps the imaging roster", {
 test_that("external patient values never control the imaging privacy unit", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   fixture <- feature_view_fixture(environment(), label_col = NULL)
@@ -282,7 +282,7 @@ test_that("external patient values never control the imaging privacy unit", {
 test_that("external clinical linkage rejects unsafe or ambiguous schemas", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   fixture <- feature_view_fixture(environment(), label_col = NULL)
@@ -335,7 +335,7 @@ test_that("external clinical linkage rejects unsafe or ambiguous schemas", {
 test_that("external target levels are explicit public policy, never inferred", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   fixture <- feature_view_fixture(environment(), label_col = NULL)
@@ -386,7 +386,7 @@ test_that("external target levels are explicit public policy, never inferred", {
 test_that("clinical covariates are authorized by role, not private values", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   fixture <- feature_view_fixture(environment(), label_col = NULL)
@@ -403,7 +403,7 @@ test_that("clinical covariates are authorized by role, not private values", {
 test_that("external linkage rejects matrix-shaped clinical columns", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   fixture <- feature_view_fixture(environment(), label_col = NULL)
@@ -440,7 +440,7 @@ test_that("external linkage rejects matrix-shaped clinical columns", {
 test_that("external clinical tables must be bound in the handle session", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   owner <- new.env(parent = environment())
@@ -465,7 +465,7 @@ test_that("encoded multi-column selections survive DSLite deparse and parse", {
   skip_if_not_installed("DSLite")
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   server <- DSLite::newDSLiteServer(config = list(), strict = TRUE)
@@ -501,7 +501,7 @@ test_that("external clinical linkage survives the DSLite expression boundary", {
   skip_if_not_installed("DSLite")
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   server <- DSLite::newDSLiteServer(config = list(), strict = TRUE)
@@ -538,7 +538,7 @@ test_that("external clinical linkage survives the DSLite expression boundary", {
 test_that("feature views reject incomplete assets and cross-session copies", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   fixture <- feature_view_fixture(environment(), subset_asset = TRUE)
@@ -570,7 +570,7 @@ test_that("feature views reject incomplete assets and cross-session copies", {
 test_that("destroying or rebinding authority invalidates a feature view", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   first <- feature_view_fixture(environment())
@@ -605,7 +605,7 @@ test_that("destroying or rebinding authority invalidates a feature view", {
 test_that("naked feature export permanently taints its owner session", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L,
+    nfilter.subset = 3L,
     nfilter.subset = 3L,
     default.nfilter.subset = 3L))
   fixture <- feature_view_fixture(environment())
@@ -617,7 +617,7 @@ test_that("naked feature export permanently taints its owner session", {
   derived <- table[1:3, , drop = FALSE]
   copy <- derived
   clinical <- table
-  clinical$outcome <- c("case", "case", "control", "control")
+  clinical$outcome <- rep(c("case", "control"), length.out = nrow(clinical))
   assign("clinical", clinical, envir = environment())
   expect_error(imagingFeatureViewDS(
     "img", asset_id, clinical_symbol = "clinical",

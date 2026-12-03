@@ -285,7 +285,7 @@
 #' @export
 prepare <- function(capability, python = NULL, library = NULL, install = FALSE,
                     wheelhouse = NULL, variant = NULL, container = NULL,
-                    container_runtime = "docker", enable = FALSE, model = NULL,
+                    container_runtime = "docker", enable = TRUE, model = NULL,
                     provision_model = FALSE) {
   capability <- .imaging_capability_id(capability)
   config <- .imaging_capability_manifest(capability, variant)

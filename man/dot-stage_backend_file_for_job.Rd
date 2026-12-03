@@ -9,7 +9,10 @@
   sample_id,
   dataset_id,
   backend,
-  role = "files"
+  role = "files",
+  content_hash = NULL,
+  size = NULL,
+  version_id = NULL
 )
 }
 \description{

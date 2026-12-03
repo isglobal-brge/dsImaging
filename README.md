@@ -34,7 +34,7 @@ run <- plan$submit()               # rechecks readiness and agreed settings
 run$wait(timeout = 240)            # includes validated publication
 run$assign("features")             # rows remain assigned at each server
 saveRDS(run$reference(), "radiomics-run.rds")
-# Apply an approved, patient-aware downstream statistical method to features.
+# Use ordinary dsBase functions, including ds.merge and ds.glm, on features.
 
 # Following a fresh login and Resource authorization:
 study <- ds.imaging.open(new_conns, resource = "images")
@@ -61,7 +61,7 @@ See [effective radiomics settings](inst/doc/radiomics-settings.md).
 
 Six region-based profiles and the reinstated voxel profile are supplied.
 [Voxel maps](inst/doc/voxel-maps.md) are configurable, source-aligned NIfTI assets
-that stay server-side; only frozen patient-gated ROI aggregates may leave.
+that stay server-side. Assign patient ROI measurements and summarize them with dsBase.
 Aerts v2 selects Energy, Compactness2 and original plus
 wavelet-HLH GrayLevelNonUniformity. It is an extraction profile, not a fitted
 prognostic model or proof of historical reproduction. Names containing `ibsi` do
@@ -74,7 +74,7 @@ and object versions; corruption cannot be accepted from the staging cache.
 
 ## Administrator capabilities
 
-Prepare runtimes explicitly, then enable approved methods for the platform trust
+Prepare runtimes once (enabled by default after validation), then expose methods for the platform trust
 domain. `prepare()` and `doctor()` are local administrator R APIs, absent from the
 DataSHIELD method lists. Adoption of an existing runtime verifies exact package
 versions/content and representative offline I/O; no interpreter is downloaded.
@@ -114,27 +114,25 @@ does not establish real-model or GPU parity.
 
 Runtime identities cover the selected capabilities and execution unit, not every
 installed plugin. Compute uses the dsHPC >= 0.5.0 server-package SDK.
-Set an immutable `DSHPC_RUNTIME_REVISION` for the actual compute deployment and
-provide the same state/runtime environment to workers. Keep old sealed runtimes
+Prepared capability receipts identify imaging runtimes without a manual revision.
+An optional `DSHPC_RUNTIME_REVISION` can also pin the compute deployment.
+Provide the same state/runtime environment to workers. Keep old sealed runtimes
 until jobs drain; old generations without an effective snapshot must be resubmitted.
 
-## Frozen CT model and per-site validation
+## Frozen CT model and standard analysis
 
-`ds.imaging.foundation_model(conns)` selects historical `0.0.1a21` preprocessing:
-1 mm resampling followed by clipped scaling from [-1024, 3072] to [0, 1].
+`ds.imaging.foundation_model(conns)` defaults to `pai_ct_research_sitk_v1`,
+with native-grid float32 SimpleITK resampling, an LPS seed crop, raw-HU padding
+and `(HU+1024)/3072` normalization to reproduce the released features.
 Admitted tumour seeds/centroids determine the final 50-cube ROI. Only header-free
 patches with fresh job pseudonyms are delegated; image headers, physical
 coordinates and the patient map remain local. The encoder and logistic head
 come from the separately verified, digest-pinned `fmcib/pai-ct-v1` bundle.
 
-Administrators use `imaging_evaluation_register()` to freeze the complete roster,
-outcomes, score asset, risk threshold and KM grid. Analysts select that public
-protocol with `ds.imaging.auc()`, `.cox()`, `.concordance()` or `.km()`. AUC/HR/C
-and their SEs are eligible for `ds.imaging.meta()` on the client. The persistent
-ledger rejects changes to a registered dataset and overlapping patient rosters;
-individual scores, features and outcome rows never enter these responses.
-See [evaluation definitions and disclosure](EVALUATION.md) and
-[SDK migration](inst/doc/sdk-migration.md).
+Assign the frozen model output with `run$assign("risk", columns="risk_score")`,
+then join clinical data using `ds.merge` and fit ordinary dsBase/dsSurvival models.
+See [evaluation examples](EVALUATION.md), [disclosure control](DISCLOSURE_CONTROL.md)
+and [migration](inst/doc/plug-and-play-migration.md).
 
 ## Deployment and disclosure
 

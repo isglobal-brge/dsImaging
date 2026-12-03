@@ -29,20 +29,3 @@ foundation_submit <- function(conns) {
 foundation_status <- function(conns, run) {
   dsImagingClient::ds.imaging.workflow.status(conns, run)
 }
-
-# The administrator freezes this evaluation after the score is published.
-foundation_evaluate <- function(conns, evaluation_id = "synthetic_validation") {
-  estimates <- list(
-    auc = dsImagingClient::ds.imaging.auc(conns, evaluation_id),
-    hr = dsImagingClient::ds.imaging.cox(conns, evaluation_id, type = "group"),
-    hr_score = dsImagingClient::ds.imaging.cox(conns, evaluation_id, type = "score"),
-    c = dsImagingClient::ds.imaging.concordance(conns, evaluation_id),
-    km = dsImagingClient::ds.imaging.km(conns, evaluation_id))
-  stopifnot(all(vapply(estimates, length, integer(1)) == length(conns)),
-    all(vapply(unlist(estimates, recursive = FALSE), function(x)
-      identical(x$status, "ok"), logical(1))))
-  meta <- lapply(estimates[c("auc", "hr", "hr_score", "c")], function(x)
-    list(fixed = dsImagingClient::ds.imaging.meta(x, "fixed"),
-         random = dsImagingClient::ds.imaging.meta(x, "random")))
-  list(estimates = estimates, meta_analysis = meta)
-}

@@ -25,7 +25,7 @@ Named list: new (character), changed (character),
 unchanged (character), fingerprints (named list of fp strings).
 }
 \description{
-Computes streaming SHA-256 fingerprints in R, compares
+Fingerprints files in R without an interpreter or subprocess, compares
 against stored fingerprints in the database, and returns a diff
 with new/changed/unchanged samples.
 }

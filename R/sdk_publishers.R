@@ -13,7 +13,7 @@
   on.exit(close(stream), add = TRUE)
   text_field <- function(bytes) {
     zero <- which(bytes == as.raw(0))
-    if (length(zero)) bytes <- head(bytes, zero[[1L]] - 1L)
+    if (length(zero)) bytes <- utils::head(bytes, zero[[1L]] - 1L)
     rawToChar(bytes)
   }
   octal <- function(bytes) {

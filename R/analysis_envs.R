@@ -11,6 +11,7 @@ list_imaging_analysis_envs <- function() {
   rows
 }
 
+#' @rdname list_imaging_analysis_envs
 #' @export
 list_radiomics_envs <- function() list_imaging_analysis_envs()
 

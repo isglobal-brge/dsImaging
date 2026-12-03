@@ -4,7 +4,7 @@
 \alias{.imaging_profile_spec}
 \title{Validate and canonicalise a radiomics profile without accepting a path}
 \usage{
-.imaging_profile_spec(profile)
+.imaging_profile_spec(profile, check_exists = TRUE)
 }
 \description{
 Validate and canonicalise a radiomics profile without accepting a path

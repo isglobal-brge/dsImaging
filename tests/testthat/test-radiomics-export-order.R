@@ -23,7 +23,7 @@ radiomics_export_fixture <- function(env) {
 
 local_export_policy <- function(.local_envir = parent.frame()) {
   withr::local_options(list(dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L, nfilter.subset = 3L,
+    nfilter.subset = 3L, nfilter.subset = 3L,
     default.nfilter.subset = 3L), .local_envir = .local_envir)
 }
 
@@ -39,10 +39,10 @@ test_that("exact exports normalize containers and incidental attributes only", {
   expect_identical(first$data$sample_id, expected_ids)
   expect_identical(first$data$patient_id,
     fixture$rows$patient_id[match(expected_ids, fixture$rows$sample_id)])
-  expect_identical(first$privacy_roster$sample_count, 4L)
+  expect_identical(first$privacy_roster$sample_count, 3L)
   expect_identical(first$privacy_roster$privacy_unit_count, 3L)
   copied <- fixture$raw
-  rownames(copied) <- c("arbitrary", "row", "names", "ignored")
+  rownames(copied) <- paste0("ignored", seq_len(nrow(copied)))
   attr(copied, "incidental") <- "ignored"
   path <- tempfile(fileext = ".parquet")
   arrow::write_parquet(copied, path)

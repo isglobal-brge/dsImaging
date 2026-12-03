@@ -19,8 +19,7 @@ data.frame when the complete distribution is not releasable.
 \description{
 DataSHIELD AGGREGATE method. Reads the dataset's sample-metadata table on the
 node and tabulates only the manifest-declared label at patient level. The
-complete distribution is withheld if any cell is below the DataSHIELD
-\code{nfilter.tab} threshold; admitted counts are then hidden, bucketed, or
-released according to the configured privacy profile. The pixels never
+complete distribution is withheld if a non-zero cell is below the DataSHIELD
+\code{nfilter.tab} threshold; admitted counts are exact. Pixels never
 leave the node.
 }

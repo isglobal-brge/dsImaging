@@ -2,11 +2,11 @@
 % Please edit documentation in R/analysis_orchestrator.R
 \name{.radiomics_profile_signature}
 \alias{.radiomics_profile_signature}
-\title{Stable signature for radiomics extraction settings}
+\title{Stable public signature of the settings and feature selection that execute}
 \usage{
 .radiomics_profile_signature(profile)
 }
 \description{
-Stable signature for radiomics extraction settings
+Stable public signature of the settings and feature selection that execute
 }
 \keyword{internal}

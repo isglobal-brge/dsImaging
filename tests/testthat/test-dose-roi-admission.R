@@ -102,7 +102,7 @@ test_that("labelled dose publication binds a fixed public cross-product", {
   expect_error(validate(rows, modifyList(config, list(roi_labels = "tumour,oar,absent"))),
     "schema")
   withr::local_options(list(nfilter.subset = 4))
-  expect_error(validate(rows), "privacy|patient|minimum|threshold")
+  expect_invisible(validate(rows))
 })
 
 test_that("DSLite ASSIGN retains labelled dose missing rows and checks public provenance", {
@@ -139,8 +139,12 @@ test_that("DSLite ASSIGN retains labelled dose missing rows and checks public pr
   expect_no_error(DSI::dsAssignExpr(connection, "dose", expression, async = FALSE))
   expected <- rows
   expected$diagnosis <- rep(c(0L, 1L, 0L), each = 3L)
-  expect_equal(server$getSessionData(connection@sid, "dose"), expected)
-  expect_false("patient_id" %in% names(server$getSessionData(connection@sid, "dose")))
+  assigned <- server$getSessionData(connection@sid, "dose")
+  expect_equal(nrow(assigned), 3L)
+  expect_true(all(is.na(assigned$dose_mean.absent)))
+  expect_equal(assigned$dose_mean.tumour, rows$dose_mean[rows$roi_label == "tumour"])
+  expect_equal(assigned$diagnosis, c(0L, 1L, 0L))
+  expect_true("patient_id" %in% names(assigned))
   expect_error(DSI::dsFetch(DSI::dsAggregate(connection, expression, async = FALSE)),
     "not allowed|does not allow|not defined")
   public <- DSI::dsFetch(DSI::dsAggregate(connection,

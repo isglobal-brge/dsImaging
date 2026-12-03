@@ -83,9 +83,9 @@ test_that("dose rows are assigned privately and tile bodies never load as tables
     provenance = list(n_tiles = 123L, per_slide = list("scan-1" = 17L),
       tile_file = "/private/tiles/body.png"))
   assigned <- imagingLoadAssetDS("img", dose_id, include_metadata = TRUE)
-  expect_equal(nrow(assigned), 6L)
-  expect_equal(assigned$diagnosis, rep(c(0L, 1L, 0L), each = 2L))
-  expect_false("patient_id" %in% names(assigned))
+  expect_equal(nrow(assigned), 3L)
+  expect_equal(assigned$diagnosis, c(0L, 1L, 0L))
+  expect_true("patient_id" %in% names(assigned))
   expect_error(imagingLoadAssetDS("img", tile_id), "not a loadable feature table")
   expect_error(imagingAssetDetailDS("img", dose_id), "not available")
   catalog <- imagingAssetCatalogDS("img")
@@ -144,7 +144,10 @@ test_that("DSLite assigns dose rows but refuses their aggregate extraction", {
     visibility = "global", collection_seal = strrep("a", 64))
   expression <- call("imagingLoadAssetDS", "img", asset_id)
   expect_no_error(DSI::dsAssignExpr(connection, "dose", expression, async = FALSE))
-  expect_equal(server$getSessionData(connection@sid, "dose"), rows)
+  assigned <- server$getSessionData(connection@sid, "dose")
+  expect_equal(nrow(assigned), 3L)
+  expect_equal(assigned$dose_mean.whole_grid, rows$dose_mean[rows$roi == "whole_grid"])
+  expect_equal(assigned$dose_mean.mask, rows$dose_mean[rows$roi == "mask"])
   expect_error(DSI::dsFetch(DSI::dsAggregate(connection, expression, async = FALSE)),
     "not allowed|does not allow|not defined")
   public <- DSI::dsFetch(DSI::dsAggregate(connection,

@@ -2,11 +2,11 @@
 % Please edit documentation in R/analysis_runners.R
 \name{.write_runner_yaml}
 \alias{.write_runner_yaml}
-\title{Write a runner YAML to DSHPC_HOME/runners/}
+\title{Compatibility helper for administrator code; registration is SDK-owned.}
 \usage{
 .write_runner_yaml(runners_dir, name, config)
 }
 \description{
-Write a runner YAML to DSHPC_HOME/runners/
+Compatibility helper for administrator code; registration is SDK-owned.
 }
 \keyword{internal}

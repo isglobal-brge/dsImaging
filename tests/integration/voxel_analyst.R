@@ -13,18 +13,15 @@ voxel_complete <- function(conns, run) {
   status <- run$status()
   stopifnot(all(vapply(status, function(x) identical(x$state, "PUBLISHED"), logical(1))))
   dsImagingClient::ds.imaging.reference(conns, symbol = "maps", asset = status)
-  # Map assets cannot be assigned as patient feature tables, even if a caller
-  # requests only one column or tries the older compatibility API.
-  blocked <- tryCatch({run$assign("forbidden_map_table"); FALSE}, error = function(e) TRUE)
-  stopifnot(blocked)
+  run$assign("roi")
   list(status = status, recovery = run$reference(),
     catalog = dsImagingClient::ds.imaging.catalog(conns))
 }
 
 voxel_summary <- function(conns) {
-  value <- dsImagingClient::ds.imaging.maps.summary(conns, "voxel_roi")
-  stopifnot(all(vapply(value, function(x) identical(x$status, "ok"), logical(1))))
-  value
+  stats::setNames(lapply(names(conns), function(site) vapply(c("mean", "q25", "q50", "q75"),
+    function(statistic) dsBaseClient::ds.mean(paste0("roi$original_firstorder_Mean_", statistic),
+      type="split", datasources=conns[site])$Mean.by.Study[1,1], numeric(1))), names(conns))
 }
 
 voxel_other_submit <- function(conns, study) {
@@ -44,12 +41,10 @@ voxel_tampered <- function(conns, status) {
   reference <- tryCatch({dsImagingClient::ds.imaging.reference(conns,
     "tampered_maps", asset = status); NULL}, error = conditionMessage)
   stopifnot(!is.null(reference), grepl("failed or returned no ACK", reference))
-  warnings <- character()
-  summary <- withCallingHandlers(dsImagingClient::ds.imaging.maps.summary(conns, "voxel_roi"),
-    warning = function(w) {warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning")})
-  errors <- attr(summary, "ds_errors")
-  stopifnot(length(summary) == 0L, identical(names(errors), names(conns)), length(warnings) > 0L)
-  messages <- list(reference = reference, errors = errors, warnings = warnings)
+  assignment <- tryCatch({dsImagingClient::ds.imaging.assign(status,
+    "tampered_roi", datasources=conns); NULL}, error=conditionMessage)
+  stopifnot(!is.null(assignment))
+  messages <- list(reference=reference, assignment=assignment)
   stopifnot(!grepl("[.]nii|/workspace/|scan_0|person_0|source_geometry|file_integrity",
     jsonlite::toJSON(messages, auto_unbox = TRUE)))
   messages

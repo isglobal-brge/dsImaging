@@ -136,7 +136,7 @@
   publications <- which(vapply(steps, function(x) identical(x$type, "publish_asset"), logical(1)))
   # The 0.5.0 SDK binds one publication reference per tracking root. Intermediate
   # segmentations remain private pipeline artifacts; only final assets publish.
-  if (length(publications) > 1L) keep[head(publications, -1L)] <- FALSE
+  if (length(publications) > 1L) keep[utils::head(publications, -1L)] <- FALSE
   new_indices <- cumsum(keep)
   for (i in seq_along(steps)) {
     if (!keep[[i]]) next

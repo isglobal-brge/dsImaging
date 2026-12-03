@@ -9,7 +9,7 @@ read_hash_index(backend, index_uri)
 \arguments{
 \item{backend}{A dsimaging_backend.}
 
-\item{index_uri}{Character; URI of the CSV or optional Parquet index.}
+\item{index_uri}{Character; URI of a CSV or Parquet index.}
 }
 \value{
 data.frame with columns: sample_id, uri, content_hash, size.

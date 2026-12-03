@@ -640,6 +640,12 @@
 #' @keywords internal
 .imaging_privacy_contract <- function(manifest) {
   meta <- manifest$metadata
+  if (is.list(meta)) {
+    meta$id_col <- meta$id_col %||% "sample_id"
+    meta$privacy_unit <- meta$privacy_unit %||% .IMAGING_PRIVACY_UNIT
+    meta$privacy_unit_col <- meta$privacy_unit_col %||% "patient_id"
+    meta$privacy_unit_canonicalization <- meta$privacy_unit_canonicalization %||% .IMAGING_PRIVACY_CANONICALIZATION
+  }
   scalar <- function(value) {
     is.character(value) && length(value) == 1L && !is.na(value) &&
       nzchar(trimws(value))
@@ -936,8 +942,6 @@
          call. = FALSE)
   }
   n_units <- roster$privacy_unit_count
-  .assert_min_privacy_units(
-    n_units, context = paste0("dataset '", manifest$dataset_id, "'"))
   list(contract = contract, n_privacy_units = as.integer(n_units), data = data,
        sample_ids = roster$sample_ids, privacy_ids = roster$privacy_ids,
        roster = roster)

@@ -13,6 +13,5 @@ manifest_sha256 and ready. Paths are for server administrators only.
 \description{
 Reads the administrator registry and verifies its pinned manifest digest and
 every model file. Unregistered directories and legacy markers are ignored.
-A damaged registered bundle is listed with \code{ready = FALSE}. Verification
-uses R and does not require Python.
+A damaged registered bundle is listed with \code{ready = FALSE}.
 }

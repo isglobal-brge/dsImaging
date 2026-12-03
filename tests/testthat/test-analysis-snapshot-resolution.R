@@ -118,7 +118,7 @@ test_that("collection scans use snapshot IDs and persist the execution unit", {
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
     dsimaging.analysis.home = file.path(root, "analysis"),
-    dsimaging.nfilter.subset = 3L))
+    nfilter.subset = 3L))
   unit_selection <- list(
     schema_version = 1L, source = "resource", unit_id = "unit_alpha",
     resource_pool_id = "unit_alpha", type = "external",

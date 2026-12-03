@@ -1,3 +1,17 @@
+# Plug-and-play patient tables (development 0.7.0, 2026-12-03)
+
+* Assign radiomics, 4096-dimensional foundation embeddings/frozen risk,
+  segmentation Dice/HD95, and voxel ROI measurements as ordinary patient-level
+  data frames with the patient join key. Repeated scans have an explicit rule.
+* Remove evaluation/ROI registration APIs, disclosure ledgers, stricter bespoke
+  gates and imaging privacy profiles. Statistics use dsBase/dsSurvival.
+* Add DSI default connections, newobj aliases, standard summary conveniences
+  with combined/split/both results, and analyst-only end-to-end acceptance.
+* Successful prepare() enables a capability by default; no manual runtime
+  revision or per-study registration is needed. See migration notes.
+
+Earlier entries below describe historical behavior superseded by this change.
+
 # dsImaging 0.7.0 (unreleased)
 
 * Require dsHPC 0.5.0 for optional execution. Use installed request-v1 runners,

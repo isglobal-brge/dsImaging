@@ -33,11 +33,8 @@ test_that("imaging admission counts distinct patients, not image rows", {
   manifest <- privacy_manifest(metadata_path, rep("only-patient", 6L))
   desc <- imaging_dataset_descriptor(manifest)
 
-  withr::local_options(list(dsimaging.nfilter.subset = 3L))
-  expect_error(
-    dsImaging:::.make_imaging_handle(desc, "img"),
-    "fewer than 3 privacy units"
-  )
+  withr::local_options(list(nfilter.subset = 3L))
+  expect_equal(dsImaging:::.make_imaging_handle(desc, "img")$n_privacy_units, 1L)
 
   manifest <- privacy_manifest(
     metadata_path,
@@ -103,7 +100,7 @@ test_that("legacy manifests without a patient privacy contract fail closed", {
     assets = list()
   )
 
-  expect_error(imaging_dataset_descriptor(manifest), "privacy contract")
+  expect_error(dsImaging:::.make_imaging_handle(imaging_dataset_descriptor(manifest), "img"), "metadata|patient")
 })
 
 test_that("sample, patient, and label roles must use distinct columns", {
@@ -202,8 +199,8 @@ test_that("label distributions use only the declared label and patient units", {
   env <- new.env(parent = globalenv())
   assign("img", dsImaging:::.register_imaging_handle(handle, env), envir = env)
   withr::local_options(list(
-    dsimaging.nfilter.subset = 3L,
-    dsimaging.nfilter.tab = 3L,
+    nfilter.subset = 3L,
+    nfilter.tab = 3L,
     nfilter.levels.density = 0.5,
     dsimaging.privacy_profile = "clinical_default"
   ))
@@ -232,8 +229,8 @@ test_that("label distributions require an administrator-declared public vocabula
   env <- new.env(parent = globalenv())
   assign("img", dsImaging:::.register_imaging_handle(handle, env), envir = env)
   withr::local_options(list(
-    dsimaging.nfilter.subset = 3L,
-    dsimaging.nfilter.tab = 3L,
+    nfilter.subset = 3L,
+    nfilter.tab = 3L,
     nfilter.levels.density = 0.5,
     dsimaging.privacy_profile = "sandbox_open"
   ))
@@ -249,7 +246,7 @@ test_that("label distributions require an administrator-declared public vocabula
     "privacy contract")
 })
 
-test_that("unobserved approved label levels suppress the full distribution", {
+test_that("zero label cells follow dsBase zero-cell semantics", {
   metadata_path <- tempfile(fileext = ".csv")
   on.exit(unlink(metadata_path))
   manifest <- privacy_manifest(
@@ -263,15 +260,16 @@ test_that("unobserved approved label levels suppress the full distribution", {
   env <- new.env(parent = globalenv())
   assign("img", dsImaging:::.register_imaging_handle(handle, env), envir = env)
   withr::local_options(list(
-    dsimaging.nfilter.subset = 3L,
-    dsimaging.nfilter.tab = 3L,
+    nfilter.subset = 3L,
+    nfilter.tab = 3L,
     nfilter.levels.density = 0.5,
     dsimaging.privacy_profile = "sandbox_open"
   ))
 
   out <- eval(quote(imagingLabelDistDS("img")), envir = env)
   expect_named(out, c("label", "n"))
-  expect_equal(nrow(out), 0L)
+  expect_equal(nrow(out), 3L)
+  expect_true(any(out$n == 0L))
 })
 
 test_that("public label vocabularies cannot contain private identifiers", {

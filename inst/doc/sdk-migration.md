@@ -3,7 +3,7 @@
 The 0.7.0 analyst radiomics API is unchanged. Install dsImaging and
 dsImagingClient 0.7.0 with dsHPC/dsHPCClient 0.5.0 for execution and observation.
 File/CSV resource-only use still does not require the compute packages. New
-foundation-model and evaluation helpers are additive; neither accepts arbitrary
+foundation-model helpers are additive; they do not accept arbitrary
 runner commands, paths, credentials, rows or statistical formulas from analysts.
 
 ## Operator upgrade
@@ -11,7 +11,8 @@ runner commands, paths, credentials, rows or statistical formulas from analysts.
 1. Drain jobs using the old runtime. Preserve their installed scripts, model
    bundles, registry, imaging catalog and dsHPC database until they finish. Back
    up consistent catalog/artifact/database state before an upgrade.
-2. Deploy immutable package refs and an operator-pinned dsHPC runtime revision.
+2. Deploy immutable package refs and prepared capability receipts. A dsHPC
+   operator runtime revision is optional for imaging.
    Configure the supervised worker with its own `DSHPC_CONFIG_FILE`; session
    options cannot configure a separately running worker. Autostart remains off
    by default. See the installed dsHPC `SDK.md` and deployment instructions.
@@ -29,8 +30,9 @@ runner commands, paths, credentials, rows or statistical formulas from analysts.
    verifier is **SIMULATED / NO HARDWARE CONFIDENTIALITY** and is refused in
    production. The fixture establishes protocol integration, not host isolation.
 5. Refresh the effective Opal/Rock or Armadillo method allowlists from
-   `DESCRIPTION`. New assign method: `imagingProcessFoundationModelDS`. New
-   aggregate method: `imagingEvaluateDS`. Administrator registration and runtime
+   `DESCRIPTION`. The foundation workflow is an ASSIGN method, and its result
+   is assigned as a patient data frame. Remove the retired imaging evaluation
+   and voxel-summary aggregate methods from persisted allowlists. Runtime
    preparation functions must never become remote DataSHIELD methods.
 6. Reauthorize Resources after reconnecting. Tracking IDs and output aliases are
    locators, not bearer authorization. Recompute old unsealed/unsnapshotted jobs;
@@ -97,16 +99,6 @@ well as the transform and checkpoint. The original IDC analysis is tag
 
 ## Evaluation
 
-Use the administrator-only `imaging_evaluation_register()` to bind one complete
-patient roster, frozen score asset, outcomes, cutpoint and time grid. Its durable
-ledger forbids changes and overlapping registrations, including under another
-dataset ID. It is intentionally conservative: alternative eligibility rules or
-score sensitivities need a separately reviewed protocol-family design, not a
-ledger reset. The notebook-compatible `pai_730d` option excludes early-censored
-cases for both binary and time-to-event metrics. Retaining them is a different
-estimand and must not be presented as the same replication.
-
-See `EVALUATION.md` for exact definitions, ties, thresholds and disclosure
-arguments. Client meta-analysis combines site estimates; it does not reconstruct
-cross-site AUC/C pairs or a pooled Cox likelihood. The two-institution RADIO
-meta-analysis is consequently distinct from the paper's combined-cohort result.
+Use `run$assign()` and the ordinary dsBase/dsSurvival toolbox.
+No study registration or imaging-specific evaluation API remains; see
+[plug-and-play migration](plug-and-play-migration.md).

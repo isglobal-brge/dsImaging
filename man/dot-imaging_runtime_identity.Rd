@@ -4,7 +4,10 @@
 \alias{.imaging_runtime_identity}
 \title{Conservative identity of the installed dsHPC runtime used by dsImaging}
 \usage{
-.imaging_runtime_identity(unit_selection = NULL)
+.imaging_runtime_identity(
+  unit_selection = NULL,
+  capabilities = "radiomics-cpu"
+)
 }
 \description{
 Conservative identity of the installed dsHPC runtime used by dsImaging

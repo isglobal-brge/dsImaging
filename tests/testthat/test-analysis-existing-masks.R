@@ -228,7 +228,7 @@ test_that("collection workflows reject an incomplete existing-mask index", {
     collection$manifest, backend, admission)
   withr::local_options(list(
     dsimaging.asset_db = tempfile(fileext = ".sqlite"),
-    dsimaging.nfilter.subset = 3L))
+    nfilter.subset = 3L))
   expect_error(dsImaging:::.imaging_radiomics_scan_collection(
     "incomplete.masks",
     list(provider = "existing_mask_asset", mask_asset = "masks"),

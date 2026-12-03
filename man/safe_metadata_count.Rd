@@ -9,12 +9,11 @@ safe_metadata_count(n, profile = NULL)
 \arguments{
 \item{n}{Integer; the raw count.}
 
-\item{profile}{Character; the active trust profile name.}
+\item{profile}{Ignored compatibility argument; standard nfilter options apply.}
 }
 \value{
-Integer (exact or bucketed) or NA_integer_ (hidden).
+Integer (exact) or NA_integer_ (hidden).
 }
 \description{
-Returns the count as-is, bucketed (power-of-2), or NA depending
-on the active trust profile and nfilter settings.
+Returns exact admitted counts or NA using the standard nfilter.subset.
 }

@@ -32,7 +32,6 @@
 #' - `dsimaging.asset_db`: SQLite asset catalog path.
 #' - `dsimaging.data_dir`: default state directory. Defaults to
 #'   `/var/lib/dsimaging`.
-#' - `dsimaging.venv_root`: Python venv root for lightweight imaging utilities.
 #'
 #' @section Analysis state:
 #' - `dsimaging.analysis.home`: root for model/profile analysis state.
@@ -54,25 +53,22 @@
 #'   submit claims are returned to pending. Defaults to 3600 seconds.
 #'
 #' @section Containerized clinical imaging runners:
-#' Runners may use local Python environments or container images. Container
-#' options are written into dsHPC runner YAML and interpreted by dsHPC:
+#' Prepared host runtimes are supported. Standalone container receipts remain
+#' disabled until the SDK input/model contract is validated. Legacy overrides
+#' are checked against the installed receipt; they cannot select unprepared code:
 #' - `dsimaging.analysis.container_images`: named list mapping runner names to
 #'   image references.
 #' - `dsimaging.analysis.container_image_<runner>`: per-runner image.
 #' - `dsimaging.analysis.container_image`: fallback image.
-#' - `dsimaging.analysis.container_runtime`: `"auto"`, `"docker"`, `"podman"`,
-#'   `"apptainer"`, `"singularity"`, or `"none"`.
-#' - `dsimaging.analysis.container_pull`: `"missing"`, `"always"`, or
-#'   `"never"`.
+#' The prepared receipt selects the container runtime; implicit pulls are disabled.
 #'
 #' @section dsHPC runtime:
 #' dsImaging does not run heavy work directly. Configure dsHPC with
 #' `dshpc.executor_backend`, `dshpc.backend_path_mappings`,
 #' `dshpc.backend_gpu_count`, and related options to choose embedded,
-#' Slurm, external, or containerized execution. Reusable derivations require
-#' `dshpc.runtime_revision`, a lowercase SHA-256 identifying the exact
-#' executable/container/model bundle (or the equivalent field on a selected
-#' execution unit).
+#' Slurm, external, or containerized execution. `dshpc.runtime_revision` is an
+#' optional operator-wide SHA-256 seal. Prepared capability identities suffice
+#' for default imaging derivations; dsHPC manages its own cache policy.
 #'
 #' @name dsimaging-options
 NULL

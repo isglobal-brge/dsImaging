@@ -7,8 +7,7 @@ The 0.6.1 voxel profile used invalid setting keys and ran scalar extraction.
 not feature maps. The profile constructor retains its old first two arguments.
 Never reinterpret an old table as a map. Drain/resubmit unfinished old jobs and
 prepare `radiomics-cpu` again: its smoke test and runtime identity now include
-voxel execution and NIfTI serialization. Refresh the DataSHIELD allowlist for
-the new aggregate method `imagingMapSummaryDS`. Registration stays local.
+voxel execution and NIfTI serialization. Use the standard imaging ASSIGN method; no ROI aggregate registration is needed.
 
 ## Analyst workflow after DSI login
 
@@ -22,14 +21,14 @@ plan$check()                         # all sites, settings/runtime fingerprints
 run <- plan$submit()
 run$wait()
 dsImagingClient::ds.imaging.reference(conns, "maps", asset = run$status())
-# After site administrators register the approved_roi protocol:
-dsImagingClient::ds.imaging.maps.summary(conns, "approved_roi")
+run$assign("roi")
+dsBaseClient::ds.mean("roi$original_firstorder_Mean_mean", type="both", datasources=conns)
 ```
 
 The standalone `radiomics.extract`, `segment_and_extract`, and batched collection
 APIs accept the same profile. Existing-mask and segmentation workflows both
-work. `run$assign()` and `load_asset()` are table interfaces and reject map
-assets; use `ds.imaging.reference()` for maps. No analyst file paths, patient
+work. `run$assign()` and `load_asset()` assign numeric ROI measurements, never map
+arrays; use `ds.imaging.reference()` for opaque maps. No analyst file paths, patient
 selectors, shell commands or arbitrary Python are accepted.
 
 ## Configuration and defaults
@@ -117,24 +116,26 @@ their own disclosure controls. The resolver is never an aggregate method.
 NaN is supported as a background value. SimpleITK replaces nonfinite NIfTI
 values with zero when reading; consumers needing NaN must use a reader that
 preserves it. The publisher reads raw float64 NIfTI voxels for ROI validation.
-Missing/nonfinite ROI measurements suppress the entire aggregate protocol.
+Nonfinite ROI measurements remain missing values in the assigned table;
+standard DataSHIELD functions apply their usual missing-value handling.
 PyRadiomics calculation errors fail extraction, including errors it normally
 logs while leaving initValue in the result.
 
-## Administrator setup and privacy policy
+## Capability preparation and resource limits
 
-After normal resource admission and capability preparation, configure caps:
+Prepare once and register the image resource. Built-in resource limits work
+without any options or per-study registration:
+
+```r
+dsImaging::prepare("radiomics-cpu", python = prepared_python)
+```
+
+Operators can adjust capacity limits for their installation when needed:
 
 ```r
 options(dsimaging.voxel.limits = list(kernel_radius = 10L, voxel_batch = 4096L,
   input_voxels = 512 * 1024^2, output_bytes = 8 * 1024^3,
   memory_mb = 6144L, timeout_secs = 3600L))
-dsImaging::prepare("radiomics-cpu", python = prepared_python, enable = TRUE)
-# After complete map publication, in local administrator code:
-dsImaging::imaging_map_summary_register("approved_roi", "img", map_asset_id,
-  features = "original_firstorder_Mean", statistics = c("mean", "q25", "q50", "q75"),
-  owner_env = analyst_session, min_patients = 10L, min_distinct = 3L,
-  max_fraction = 0.5)
 ```
 
 All six caps are administrator-adjustable positive integers. They are copied
@@ -148,29 +149,12 @@ and scheduler quotas to bound total site concurrency, staging and retained disk.
 The registered radiomics concurrency group defaults to one active calculation.
 Raising caps requires site capacity and worker configuration, not analyst approval.
 
-Maps are patient-level image data, including derived texture patterns. They,
-physical geometry, sample IDs, file paths and per-patient ROI measurements never
-leave the site through this API. A frozen protocol first computes within-ROI
-mean or NumPy linear q25/q50/q75 for each scan, then averages repeated scans
-within a patient, then takes an equal-patient site mean. Thus a patient with
-many scans or voxels contributes one privacy unit. No cohort quantiles, exact
-patient counts, voxel counts, ranges, rows or map thumbnails are released.
-
-Release requires the complete frozen roster and finite measurements, at least
-max(registered minimum, current DataSHIELD subset/tab floors) distinct patients,
-at least three distinct patient values, and no patient exceeding half the sum
-of absolute contributions. Otherwise the entire protocol returns only
-`status = "suppressed"`, without a reason or count. The persistent SQLite ledger
-refuses changed registrations and overlapping patient rosters across aliases;
-repeat queries release the same statistics. Analysts cannot change features,
-ROIs, quantile probabilities, thresholds or patient subsets at release time.
-Administrators can pre-register multiple features/statistics together. This
-restriction on aggregate queries prevents supported differencing attacks while
-leaving private map extraction customizable. It is not differential privacy or
-a defence against a data-owning administrator or arbitrary external knowledge.
-Stable canonical patient IDs across dataset aliases and retention of the
-catalog/ledger are site requirements. These gates must also be considered with
-other site aggregate releases; deleting the ledger removes its protection.
+Maps are patient-level image data and remain private. Their per-scan ROI
+measurements become ordinary patient data frames through ASSIGN, using the
+explicit repeated-scan rule. Standard dsBase functions provide cohort means,
+quantiles and other summaries. There is no frozen protocol, overlap ledger,
+dominance rule or extra distinct-value threshold. Patient rows, maps and
+support masks never return to the client. See DISCLOSURE_CONTROL.md.
 
 ## Resource sizing and acceptance
 
@@ -194,8 +178,8 @@ serialization, not independent radiomics feature definitions or clinical utility
 
 See `tests/integration/voxel_analyst.R` for the separate runnable analyst script
 and `voxel_study.R` for administrator setup/controller. The two-site DSLite test
-uses real signed SDK acceptance, private references, patient-gated summaries,
-negative table-assignment checks and fresh-authorization recovery. DSLite is a
+uses real signed SDK acceptance, private references, dsBase summaries,
+private ROI assignment checks and fresh-authorization recovery. DSLite is a
 stand-in for Opal; simulated encrypted transport is not hardware confidentiality.
 
 Measured on Linux x86_64, two ITK threads, 256×256×96 source, 25-HU bins:

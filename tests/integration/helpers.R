@@ -57,7 +57,8 @@ IntegrationServer <- R6::R6Class("IntegrationServer", inherit = DSLite::DSLiteSe
       self$scope(function() super$aggregate(sid, expr))))
 methods::setOldClass(c("IntegrationServer", "DSLiteServer"))
 
-integration_site <- function(state, manifest_path, dataset, mode, scripts, tamper = FALSE) {
+integration_site <- function(state, manifest_path, dataset, mode, scripts, tamper = FALSE,
+    tables = list(), extra_resources = list(), packages = c("dsImaging", "dsHPC")) {
   for (directory in c("hpc", "hpc/artifacts", "hpc/runners", "hpc/publish",
                       "hpc/staging", "hpc/locks", "imaging", "dslite"))
     dir.create(file.path(state, directory), recursive = TRUE, showWarnings = FALSE, mode = "0700")
@@ -73,16 +74,15 @@ integration_site <- function(state, manifest_path, dataset, mode, scripts, tampe
     dshpc.worker_autostart = FALSE, dshpc.mode = "development",
     dshpc.executor_backend = "external", dshpc.max_retries = 0L,
     dshpc.backend_command_timeout_secs = 200,
-    nfilter.subset = 3L, nfilter.tab = 3L,
-    dsimaging.nfilter.subset = 3L, dsimaging.nfilter.tab = 3L),
+    installation_test = TRUE),
     integration_policy(file.path(state, "hpc"), mode, scripts, tamper))
   env <- c(DSHPC_HOME = opts$dshpc.home, DSIMAGING_DATA_DIR = opts$dsimaging.data_dir,
     DSIMAGING_ANALYSIS_HOME = opts$dsimaging.analysis.home,
     DSIMAGING_ASSET_DB = opts$dsimaging.asset_db, DSIMAGING_REGISTRY_PATH = registry,
     DSHPC_DISABLE_AUTOSTART = "1", DSHPC_RUNTIME_REVISION = opts$dshpc.runtime_revision)
   resource <- resourcer::newResource("images", url = paste0("imaging+dataset://", dataset))
-  server <- IntegrationServer$new(resources = list(images = resource),
-    config = DSLite::defaultDSConfiguration(include = c("dsImaging", "dsHPC")),
+  server <- IntegrationServer$new(tables = tables, resources = c(list(images = resource), extra_resources),
+    config = DSLite::defaultDSConfiguration(include = packages),
     strict = TRUE, home = file.path(state, "dslite"))
   server$site_opts <- opts
   server$site_env <- env

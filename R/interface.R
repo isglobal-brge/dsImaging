@@ -120,8 +120,8 @@ imagingDestroyDS <- function(handle_symbol) {
 
 #' Create an imaging handle from a descriptor
 #'
-#' Also performs disclosure check: blocks creation if the dataset has
-#' fewer samples than the nfilter threshold.
+#' Checks resource integrity and the patient mapping. Aggregate methods apply
+#' standard disclosure thresholds when information is returned to the client.
 #'
 #' @keywords internal
 .make_imaging_handle <- function(desc, symbol, backend = NULL,
@@ -218,9 +218,8 @@ imagingGetManifestDS <- function(handle_symbol) {
 #'
 #' DataSHIELD AGGREGATE method. Reads the dataset's sample-metadata table on the
 #' node and tabulates only the manifest-declared label at patient level. The
-#' complete distribution is withheld if any cell is below the DataSHIELD
-#' \code{nfilter.tab} threshold; admitted counts are then hidden, bucketed, or
-#' released according to the configured privacy profile. The pixels never
+#' complete distribution is withheld if a non-zero cell is below the DataSHIELD
+#' \code{nfilter.tab} threshold; admitted counts are exact. Pixels never
 #' leave the node.
 #'
 #' @param handle_symbol Character; the imaging handle symbol.
@@ -257,8 +256,8 @@ imagingLabelDistDS <- function(handle_symbol, column = NULL) {
          call. = FALSE)
   }
   patient_labels <- vapply(per_patient, `[[`, character(1), 1L)
-  approved_levels <- contract$label_levels %||% character(0)
   observed_levels <- unique(patient_labels)
+  approved_levels <- contract$label_levels %||% .safe_public_identifiers(observed_levels)
   identifiers <- unique(c(ids$sample_ids, ids$privacy_ids))
   if (length(approved_levels) == 0L ||
       any(approved_levels %in% identifiers) ||
@@ -396,7 +395,7 @@ imagingMasksDS <- function(handle_symbol) {
 
 #' Get the nfilter threshold for minimum sample counts
 #'
-#' Uses \code{dsimaging.nfilter.subset} when configured, falling back to
+#' Uses the standard DataSHIELD subset threshold, falling back to
 #' DataSHIELD's standard \code{nfilter.subset} option.
 #'
 #' @return Integer; the minimum number of samples to avoid disclosure.

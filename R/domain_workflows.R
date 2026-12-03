@@ -440,21 +440,24 @@ imagingLoadRadiomicsFeaturesDS <- function(request_encoded) {
   owner_env <- parent.frame()
   req <- .imaging_allowed_list(.imaging_request(request_encoded),
     c("handle", "dataset_id", "asset_id_or_alias", "asset_id", "alias",
-      "columns", "include_metadata", "syntactic_names"),
+      "columns", "include_metadata", "syntactic_names", "scans"),
     "workflow request")
   context <- .imaging_authorized_request(req, owner_env)
   req <- context$request
-  loaded <- .imaging_load_asset(context$authorized,
+  data <- .imaging_load_asset(context$authorized,
     .required_scalar(req$asset_id_or_alias %||% req$asset_id %||% req$alias,
-      "asset_id_or_alias"),
-    columns = req$columns %||% NULL,
-    include_metadata = isTRUE(req$include_metadata),
-    syntactic_names = isTRUE(req$syntactic_names),
-    return_export_metadata = TRUE)
-  data <- loaded$data
+      "asset_id_or_alias"), include_metadata = isTRUE(req$include_metadata))
+  data <- .imaging_patient_frame(data, context$authorized, req$scans %||% "first")
+  columns <- .decode_imaging_columns_arg(req$columns)
+  if (!is.null(columns)) {
+    if (any(!columns %in% names(data))) stop("Requested columns not found.", call. = FALSE)
+    data <- data[, unique(c(context$authorized$privacy$privacy_unit_col, columns)), drop = FALSE]
+  }
+  original <- names(data)
+  if (isTRUE(req$syntactic_names)) names(data) <- make.names(names(data), unique = TRUE)
   .mark_imaging_feature_table_export(owner_env)
   .register_imaging_feature_table_export(data, context$authorized, req$handle,
-    owner_env, isTRUE(req$syntactic_names), loaded$original_names)
+    owner_env, isTRUE(req$syntactic_names), original)
   data
 }
 
@@ -1424,8 +1427,8 @@ imagingListProfilesDS <- function() {
       "min_voxels", "max_components"),
       assets = c("mask_asset", "mask_b_asset", "reference_asset"),
       asset_type = "mask_root", tag = "mask_operation"),
-    imaging_qc_metrics = list(fields = c("image_asset", "mask_asset"),
-      assets = c("image_asset", "mask_asset"), asset_type = "qc_table",
+    imaging_qc_metrics = list(fields = c("image_asset", "mask_asset", "reference_mask_asset"),
+      assets = c("image_asset", "mask_asset", "reference_mask_asset"), asset_type = "qc_table",
       tag = "qc_metrics"),
     imaging_qc_visuals = list(fields = c("image_asset", "mask_asset",
       "max_size", "max_tiles"),
@@ -1817,7 +1820,7 @@ imagingListProfilesDS <- function() {
 
 #' @keywords internal
 .imaging_collect_resource_names <- function(x) {
-  fields <- c("resource", "dataset_id", "image_asset", "mask_asset",
+  fields <- c("resource", "dataset_id", "image_asset", "mask_asset", "reference_mask_asset",
     "mask_b_asset", "reference_asset", "dicom_asset", "rt_asset",
     "dose_asset", "plan_asset", "wsi_asset")
   out <- character(0)

@@ -9,7 +9,8 @@ imagingLoadAssetDS(
   asset_id_or_alias,
   columns = NULL,
   include_metadata = FALSE,
-  syntactic_names = FALSE
+  syntactic_names = FALSE,
+  scans = "first"
 )
 }
 \arguments{
@@ -25,25 +26,21 @@ columns are never copied into the analysis table.}
 
 \item{syntactic_names}{Logical; if TRUE, repair column names with
 \code{make.names(..., unique = TRUE)} for formula-based DataSHIELD models.}
+
+\item{scans}{Repeated-scan rule: first (default), mean, or error.}
 }
 \value{
-A data.frame for assignment in the DataSHIELD session.
+A plain patient-level data.frame for assignment in the server session.
 }
 \description{
 DataSHIELD ASSIGN method. Loads a published feature-table-like imaging
 asset into the server session as a data.frame, after validating the complete
-sample roster and distinct-patient threshold used for imaging resources.
+sample-to-patient roster of the authorized imaging resource.
 }
 \details{
-Unchanged exports containing the original sample key and manifest-declared
-label can be consumed directly by dsFlower in the same session, including
-lossless conversion to an Arrow Table/RecordBatch that preserves export row
-order. The admitted patient mapping remains private. Reordered copies,
-subsets, changed values, missing structural columns,
-ambiguous provenance and revoked source handles cannot regain a training
-view. For clinical joins use \code{imagingFeatureViewDS()}.
-
-Supported asset kinds are \code{radiomics_collection},
-\code{feature_table}, \code{qc_table}, \code{dose_table}, and
-\code{embedding_table}.
+Assigns one row per patient, including the patient key for ds.merge.
+Repeated scans use the lexicographically first sample by default. Choose
+scans = "mean" to average numeric measurements within each patient, or
+scans = "error" to require a single scan. Non-numeric values must agree
+when averaging. Voxel assets assign ROI measurements, never pixel arrays.
 }

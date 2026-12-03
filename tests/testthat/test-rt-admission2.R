@@ -89,9 +89,11 @@ test_that("SEG and labelled-dose extension fixtures execute from sealed maps", {
         provenance = list(runner = case$runner, config = step$config))
       dsImaging:::.asset_db_close(db)
       table <- eval(substitute(imagingLoadAssetDS("img", ASSET), list(ASSET = asset_id)), session)
-      expect_equal(nrow(table), if (identical(name, "labelled")) 9L else 6L)
-      expect_true(all(is.na(table$dose_mean[table$dose_voxels == 0])))
-      expect_setequal(table$roi_label, strsplit(case$config$roi_labels, ",", fixed = TRUE)[[1]])
+      expect_equal(nrow(table), 3L)
+      labels <- strsplit(case$config$roi_labels, ",", fixed = TRUE)[[1]]
+      expect_true(all(paste0("dose_mean.", labels) %in% names(table)))
+      for (label in labels) expect_true(all(is.na(
+        table[[paste0("dose_mean.", label)]][table[[paste0("dose_voxels.", label)]] == 0])))
     }
   }
 })

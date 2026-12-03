@@ -10,7 +10,7 @@
 Integer; the minimum number of samples to avoid disclosure.
 }
 \description{
-Uses \code{dsimaging.nfilter.subset} when configured, falling back to
+Uses the standard DataSHIELD subset threshold, falling back to
 DataSHIELD's standard \code{nfilter.subset} option.
 }
 \keyword{internal}

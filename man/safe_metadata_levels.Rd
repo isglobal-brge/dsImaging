@@ -11,7 +11,7 @@ safe_metadata_levels(levels, n_total = NULL, profile = NULL)
 
 \item{n_total}{Integer; total sample count.}
 
-\item{profile}{Character; the active trust profile name.}
+\item{profile}{Ignored compatibility argument; standard nfilter options apply.}
 }
 \value{
 Character vector (possibly truncated) or NULL if suppressed.

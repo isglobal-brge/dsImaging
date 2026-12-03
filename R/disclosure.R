@@ -29,67 +29,30 @@
 
 #' Apply disclosure control to a count value
 #'
-#' Returns the count as-is, bucketed (power-of-2), or NA depending
-#' on the active trust profile and nfilter settings.
+#' Returns exact admitted counts or NA using the standard nfilter.subset.
 #'
 #' @param n Integer; the raw count.
-#' @param profile Character; the active trust profile name.
-#' @return Integer (exact or bucketed) or NA_integer_ (hidden).
+#' @param profile Ignored compatibility argument; standard nfilter options apply.
+#' @return Integer (exact) or NA_integer_ (hidden).
 #' @export
 safe_metadata_count <- function(n, profile = NULL) {
-  if (is.null(profile)) profile <- .get_active_profile()
-  nfilter <- .get_nfilter_subset()
-
-  # The DataSHIELD minimum cell-size floor applies to every trust profile.
-  # A profile may choose exact versus bucketed admitted counts, but may not
-  # expose a count below nfilter.
-  if (is.na(n) || n < nfilter) return(NA_integer_)
-
-  # Tier A profiles: exact counts OK
-  if (profile %in% c("sandbox_open", "trusted_internal"))
-    return(as.integer(n))
-
-  # Tier D profiles: hide very small counts
-  if (profile %in% c("clinical_hardened", "high_sensitivity_dp")) {
-    return(.bucket_count(n))
-  }
-
-  # Tier B/C profiles: bucketed counts
-  .bucket_count(n)
+  if (length(n) != 1L || is.na(n) || n < .get_nfilter_subset()) return(NA_integer_)
+  as.integer(n)
 }
 
 #' Apply disclosure control to a distribution table
 #'
-#' Buckets or hides per-class counts depending on the trust profile.
+#' Withholds the table if any non-zero cell is below standard nfilter.tab.
 #'
 #' @param counts Named integer vector (class -> count).
-#' @param profile Character; the active trust profile name.
+#' @param profile Ignored compatibility argument; standard nfilter options apply.
 #' @return Named vector with safe counts, or NULL if hidden.
 #' @export
 safe_metadata_distribution <- function(counts, profile = NULL) {
-  if (is.null(profile)) profile <- .get_active_profile()
-  nfilter <- .get_nfilter_tab()
-  admitted <- !is.na(counts) & counts >= nfilter
-
-  # Suppressing only the small cell is insufficient when another Aggregate
-  # releases the exact cohort total: subtraction would reconstruct it. Refuse
-  # the whole distribution whenever any cell is below the invariant floor.
-  if (length(counts) == 0L || any(!admitted)) return(NULL)
-
-  # Hidden in hardened/DP profiles
-  if (profile %in% c("clinical_hardened", "high_sensitivity_dp"))
-    return(NULL)
-
-  # Exact counts are available only when every cell is independently admitted.
-  if (profile %in% c("sandbox_open", "trusted_internal")) {
-    return(counts)
-  }
-
-  # Bucketed in consortium/clinical/update_noise
-  safe <- vapply(counts, function(x) {
-    if (is.na(x) || x < nfilter) NA_integer_ else .bucket_count(x)
-  }, integer(1))
-  safe
+  # Like dsBase tables, zero is not a small non-zero cell. Withhold the
+  # complete table when a non-zero cell is suppressed (no subtraction leak).
+  if (!length(counts) || anyNA(counts) || any(counts > 0 & counts < .get_nfilter_tab())) return(NULL)
+  counts
 }
 
 #' Apply disclosure control to a list of discovered levels
@@ -98,11 +61,10 @@ safe_metadata_distribution <- function(counts, profile = NULL) {
 #'
 #' @param levels Character vector of discovered level names.
 #' @param n_total Integer; total sample count.
-#' @param profile Character; the active trust profile name.
+#' @param profile Ignored compatibility argument; standard nfilter options apply.
 #' @return Character vector (possibly truncated) or NULL if suppressed.
 #' @export
 safe_metadata_levels <- function(levels, n_total = NULL, profile = NULL) {
-  if (is.null(profile)) profile <- .get_active_profile()
 
   max_levels <- as.integer(getOption("nfilter.levels.max",
     getOption("default.nfilter.levels.max", 40)))
@@ -129,46 +91,17 @@ safe_metadata_string <- function(x) {
   x
 }
 
-#' Power-of-2 bucketing for counts
-#' @keywords internal
-.bucket_count <- function(n) {
-  if (is.na(n) || n <= 0) return(NA_integer_)
-  # Use upper power-of-two bounds and a minimum bucket of four. In particular,
-  # admitted counts such as 3 are never returned unchanged.
-  as.integer(2^ceiling(log2(max(as.numeric(n), 4))))
-}
-
-#' Get the active trust profile name
-#' @keywords internal
-.get_active_profile <- function() {
-  profile <- getOption("dsimaging.privacy_profile",
-    getOption("default.dsimaging.privacy_profile", NULL))
-  if (!is.null(profile)) return(profile)
-
-  # Compatibility for existing node profiles. This reads an option only and
-  # does not require dsFlower; the dsImaging-specific key always takes priority.
-  getOption("dsflower.privacy_profile",
-    getOption("default.dsflower.privacy_profile", "clinical_default"))
-}
-
-#' Get nfilter.subset threshold
 #' @keywords internal
 .get_nfilter_subset <- function() {
-  .normalise_nfilter_threshold(getOption("dsimaging.nfilter.subset",
-    getOption("default.dsimaging.nfilter.subset",
-      getOption("nfilter.subset", getOption("default.nfilter.subset", 3)))))
+  .normalise_nfilter_threshold(getOption("nfilter.subset", getOption("default.nfilter.subset", 3)))
 }
 
-#' Get nfilter.tab threshold
 #' @keywords internal
 .get_nfilter_tab <- function() {
-  .normalise_nfilter_threshold(getOption("dsimaging.nfilter.tab",
-    getOption("default.dsimaging.nfilter.tab",
-      getOption("nfilter.tab", getOption("default.nfilter.tab", 3)))))
+  .normalise_nfilter_threshold(getOption("nfilter.tab", getOption("default.nfilter.tab", 3)))
 }
 
-#' Validate a DataSHIELD count threshold without allowing configuration to
-#' weaken the minimum privacy floor.
+#' Validate a standard DataSHIELD count threshold; use its default if malformed.
 #' @keywords internal
 .normalise_nfilter_threshold <- function(value, fallback = 3L) {
   numeric_value <- tryCatch(
@@ -179,7 +112,7 @@ safe_metadata_string <- function(x) {
     return(as.integer(fallback))
   }
   numeric_value <- ceiling(numeric_value)
-  if (numeric_value < fallback) return(as.integer(fallback))
+  if (numeric_value < 1) return(as.integer(fallback))
   if (numeric_value > .Machine$integer.max) return(.Machine$integer.max)
   as.integer(numeric_value)
 }

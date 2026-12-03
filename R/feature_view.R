@@ -86,14 +86,11 @@
   }
   roster <- .validate_imaging_privacy_roster(authorized$privacy_roster)
   sample_ids <- .canonical_imaging_privacy_ids(data[[contract$id_col]])
-  complete <- tryCatch({
-    .assert_exact_imaging_roster(sample_ids, roster,
-                               context = "Imaging feature table export")
-    TRUE
-  }, error = function(e) FALSE)
-  # Legacy loadable assets (for example dose ROI rows) can have multiplicities
-  # outside the feature-view contract. Do not change their loading semantics.
-  if (!complete) return(invisible(NULL))
+  source_roster <- roster
+  mapped <- roster$privacy_ids[match(sample_ids, roster$sample_ids)]
+  if (anyNA(mapped) || anyDuplicated(sample_ids) ||
+      !setequal(unique(mapped), roster$privacy_units)) return(invisible(NULL))
+  roster <- .new_imaging_privacy_roster(sample_ids, mapped)
   exported_data <- .imaging_export_frame(data, contract, roster)
   sample_ids <- .canonical_imaging_privacy_ids(exported_data[[contract$id_col]])
   patient_map <- stats::setNames(roster$privacy_ids, roster$sample_ids)
@@ -117,7 +114,7 @@
     source_handle_capability = authorized$handle_capability,
     dataset_id = authorized$dataset_id,
     collection_seal = .imaging_authorized_collection_seal(authorized),
-    source_privacy = authorized$privacy,
+    source_privacy = authorized$privacy, source_roster = source_roster,
     manifest = manifest, privacy = contract, privacy_roster = roster,
     data = private_data,
     data_sha256 = data_sha256, exported_data = exported_data,
@@ -525,7 +522,7 @@ imagingFeatureViewDS <- function(handle_symbol, asset_id_or_alias,
       !identical(authorized$dataset_id, entry$dataset_id) ||
       !identical(current_seal, entry$collection_seal) ||
       !.same_imaging_privacy_roster(
-        authorized$privacy_roster, entry$privacy_roster) ||
+        authorized$privacy_roster, entry$source_roster %||% entry$privacy_roster) ||
       !identical(authorized$privacy, entry$source_privacy) ||
       !identical(view_contract, entry$privacy) ||
       !identical(current_data_hash, entry$data_sha256)) {

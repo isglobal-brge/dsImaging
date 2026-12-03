@@ -49,6 +49,13 @@
   DBI::dbExecute(db, "PRAGMA foreign_keys=ON")
 
   .asset_db_create_schema(db)
+  # Retired study snapshots and overlap ledgers have no role in ordinary
+  # DataSHIELD analysis. This migration leaves all image/job asset tables intact.
+  retired <- intersect(DBI::dbListTables(db), c("imaging_evaluations",
+    "imaging_evaluation_patients", "imaging_map_summaries", "imaging_map_summary_patients"))
+  if (length(retired)) DBI::dbWithTransaction(db, {
+    for (table in retired) DBI::dbRemoveTable(db, table)
+  })
   .asset_db_repair_permissions(db_path)
   ready <- TRUE
   db
