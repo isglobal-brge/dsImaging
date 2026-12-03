@@ -3,10 +3,13 @@ test_that("S3 backend works against a MinIO-compatible endpoint", {
     skip("set DSIMAGING_RUN_MINIO_TESTS=1 to run MinIO integration tests")
 
   docker <- Sys.which("docker")
-  if (!nzchar(docker)) skip("docker CLI is not available")
-  has_minio <- identical(system2(docker, c("image", "inspect", "minio/minio:latest"),
+  if (!nzchar(docker)) stop("Requested MinIO coverage requires the docker CLI.")
+  minio_image <- Sys.getenv("DSIMAGING_MINIO_IMAGE", "")
+  if (!grepl("@sha256:[0-9a-f]{64}$", minio_image))
+    stop("Requested MinIO coverage requires a digest-pinned DSIMAGING_MINIO_IMAGE.")
+  has_minio <- identical(system2(docker, c("image", "inspect", minio_image),
     stdout = FALSE, stderr = FALSE), 0L)
-  if (!has_minio) skip("minio/minio:latest image is not available locally")
+  if (!has_minio) stop("Requested MinIO image is not available locally.")
 
   container <- paste0("dsimaging-minio-smoke-", Sys.getpid())
   on.exit(system2(docker, c("rm", "-f", container), stdout = FALSE,
@@ -17,7 +20,7 @@ test_that("S3 backend works against a MinIO-compatible endpoint", {
     "-e", "MINIO_ROOT_USER=minioadmin",
     "-e", "MINIO_ROOT_PASSWORD=minioadmin",
     "-p", "127.0.0.1::9000",
-    "minio/minio:latest", "server", "/data"),
+    "--pull=never", minio_image, "server", "/data"),
     stdout = TRUE, stderr = TRUE)
   expect_true(is.null(attr(started, "status")) || identical(as.integer(attr(started, "status")), 0L))
 

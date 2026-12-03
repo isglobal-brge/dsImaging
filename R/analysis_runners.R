@@ -672,10 +672,18 @@
     stop("Clinical imaging runner containers require an immutable sha256 ",
          "image reference.", call. = FALSE)
   }
+  if (is.null(receipt$container) ||
+      any(candidates[nzchar(candidates)] != receipt$container)) {
+    stop("Unprepared container override: use the administrator prepare() ",
+         "receipt for this capability.", call. = FALSE)
+  }
+  if (!receipt$container_runtime %in% c("docker", "podman")) {
+    stop("Prepared container runtime is unavailable.", call. = FALSE)
+  }
   list(
     image = image,
-    runtime = receipt$container_runtime %||% .imaging_analysis_option("container_runtime", "auto"),
-    pull = .imaging_analysis_option("container_pull", "never"),
+    runtime = receipt$container_runtime,
+    pull = "never",
     command = command,
     args_template = args_template
   )

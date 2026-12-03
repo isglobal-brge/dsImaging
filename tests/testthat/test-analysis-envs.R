@@ -167,7 +167,7 @@ test_that("runner registration rejects symlinked and world-writable configs", {
     "world-writable", fixed = TRUE)
 })
 
-test_that("radiomics runners can declare containerized execution metadata", {
+test_that("container metadata is bound to the prepared capability receipt", {
   home <- tempfile("dshpc_home")
   imaging_home <- tempfile("dsimaging_home")
   dir.create(file.path(home, "runners"), recursive = TRUE)
@@ -181,6 +181,11 @@ test_that("radiomics runners can declare containerized execution metadata", {
     dsimaging.container_pull = "never"
   ))
   on.exit(unlink(c(home, imaging_home), recursive = TRUE), add = TRUE)
+  testthat::local_mocked_bindings(
+    .imaging_capability_receipt = function(...) list(
+      container = paste0("ghcr.io/isglobal-brge/dsimaging-runner@sha256:",
+        strrep("a", 64)), container_runtime = "docker"),
+    .package = "dsImaging")
 
   dsImaging:::.register_radiomics_runners()
   runner <- yaml::read_yaml(file.path(home, "runners", "pyradiomics_extract.yml"))
@@ -192,6 +197,21 @@ test_that("radiomics runners can declare containerized execution metadata", {
   expect_equal(runner$container$command, "python")
   expect_equal(runner$container$args_template[[1]], "-m")
   expect_equal(runner$container$args_template[[2]], "dsimaging_extract")
+})
+
+test_that("legacy container overrides cannot bypass runtime attestation", {
+  image <- paste0("registry.example/runner@sha256:", strrep("a", 64))
+  withr::local_options(list(dsimaging.container_images = list(
+    pyradiomics_extract = image)))
+  testthat::local_mocked_bindings(.imaging_capability_receipt = function(...) NULL,
+    .package = "dsImaging")
+  expect_error(dsImaging:::.imaging_container_config("pyradiomics_extract",
+    list("-m", "dsimaging_extract")), "Unprepared container override")
+  testthat::local_mocked_bindings(.imaging_capability_receipt = function(...) list(
+    container = sub(strrep("a", 64), strrep("b", 64), image, fixed = TRUE),
+    container_runtime = "podman"), .package = "dsImaging")
+  expect_error(dsImaging:::.imaging_container_config("pyradiomics_extract",
+    list("-m", "dsimaging_extract")), "Unprepared container override")
 })
 
 test_that("clinical runner images must be immutable", {
