@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dsImaging-model-bundle-1",
+  "title": "Administrator model recipe",
+  "description": "The existing Python bundle verifier additionally enforces provider-specific file closure and offline inference bindings. Never publish source URLs through DataSHIELD.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "provider",
+    "task",
+    "upstream_version",
+    "licence",
+    "source_url",
+    "download_date",
+    "files",
+    "runtime"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "provider": {
+      "enum": [
+        "monai",
+        "lungmask",
+        "nnunetv2",
+        "totalsegmentator"
+      ]
+    },
+    "task": {
+      "type": "string"
+    },
+    "upstream_version": {
+      "type": "string"
+    },
+    "licence": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string"
+    },
+    "download_date": {
+      "type": "string"
+    },
+    "runtime": {
+      "type": "object"
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "size",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "url": {
+            "type": "string",
+            "description": "HTTPS or file URL; required unless a pinned archive supplies this file."
+          }
+        }
+      }
+    },
+    "archives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "url",
+          "size",
+          "sha256"
+        ]
+      }
+    }
+  }
+}

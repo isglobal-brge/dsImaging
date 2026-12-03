@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "version": "0.7.0",
+  "provider_abi": "dsImaging-capability-1",
+  "core_abi": "dsImaging-reference-1",
+  "platforms": [
+    "linux-x86_64"
+  ],
+  "python": "3.11",
+  "disclosure": "Only opaque server-side assets and gated summaries; no images or individual rows.",
+  "model_recipe_contract": "dsImaging-model-bundle-1",
+  "container_policy": "Administrator supplied image@sha256 digest; no implicit pull; same offline smoke test required.",
+  "id": "segmentation-cpu",
+  "reserved": false,
+  "default_variant": "threshold",
+  "variants": [
+    {
+      "id": "threshold",
+      "lock": "locks/segmentation-threshold.txt",
+      "inventory": "locks/segmentation-threshold.json",
+      "runners": [
+        "ct_lung_threshold"
+      ],
+      "scripts": [
+        "dsimaging_dicom.py",
+        "dsimaging_seg_ct_threshold.py",
+        "dsimaging_utils.py",
+        "sitecustomize.py"
+      ],
+      "smoke": "threshold-nifti-v1",
+      "torch_variant": null,
+      "requires_model": false,
+      "resources": {
+        "cpu_slots": 2,
+        "memory_mb": 6144,
+        "gpus": 0
+      }
+    },
+    {
+      "id": "monai-cpu",
+      "lock": "locks/segmentation-monai-cpu.txt",
+      "inventory": "locks/segmentation-monai-cpu.json",
+      "runners": [
+        "monai_bundle_infer"
+      ],
+      "scripts": [
+        "dsimaging_dicom.py",
+        "dsimaging_model_bundles.py",
+        "dsimaging_seg_monai.py",
+        "dsimaging_utils.py",
+        "sitecustomize.py"
+      ],
+      "smoke": "monai-nifti-v1",
+      "torch_variant": "cpu",
+      "requires_model": true,
+      "resources": {
+        "cpu_slots": 2,
+        "memory_mb": 6144,
+        "gpus": 0
+      }
+    }
+  ],
+  "model_recipes": "model-recipe.schema.json"
+}

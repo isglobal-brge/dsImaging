@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "version": "0.7.0",
+  "provider_abi": "dsImaging-capability-1",
+  "core_abi": "dsImaging-reference-1",
+  "platforms": [
+    "linux-x86_64"
+  ],
+  "python": "3.11",
+  "disclosure": "Only opaque server-side assets and gated summaries; no images or individual rows.",
+  "model_recipe_contract": "dsImaging-model-bundle-1",
+  "container_policy": "Administrator supplied image@sha256 digest; no implicit pull; same offline smoke test required.",
+  "id": "foundation-model",
+  "reserved": true,
+  "default_variant": null,
+  "variants": [],
+  "model_recipes": null
+}

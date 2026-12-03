@@ -1,0 +1,274 @@
+{
+  "schema_version": 1,
+  "python": "3.11",
+  "platform": "linux-x86_64",
+  "packages": [
+    {
+      "name": "boto3",
+      "version": "1.44.18",
+      "artifacts": [
+        {
+          "filename": "boto3-1.44.18-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/14/ff/b6afdb80b12550d58f4fc0b6ba889bf944846c981c14de5f24c6626ee4fc/boto3-1.44.18-py3-none-any.whl",
+          "sha256": "f5a718e7a500dbbaa4a229d64f60f3251f66b1d7923eafc7943ac35ffd156797",
+          "size": 140590,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "botocore",
+      "version": "1.44.18",
+      "artifacts": [
+        {
+          "filename": "botocore-1.44.18-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/98/07/bcaaa60914561acd75f0414ad0cee98228324fc67ee59ceec29525301f06/botocore-1.44.18-py3-none-any.whl",
+          "sha256": "300bc45095e810c5d915cefacdd6ea9ef786fe566aa4e221bf0449b4e0e95076",
+          "size": 17501549,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "docopt",
+      "version": "0.6.2",
+      "artifacts": [
+        {
+          "filename": "docopt-0.6.2.tar.gz",
+          "url": "https://files.pythonhosted.org/packages/a2/55/8f8cab2afd404cf578136ef2cc5dfb50baa1761b68c9da1fb1e4eed343c9/docopt-0.6.2.tar.gz",
+          "sha256": "49b3a825280bd66b3aa83585ef59c4a8c82f2c8a522dbe754a8bc8d08c85c491",
+          "size": 25901,
+          "packagetype": "sdist"
+        }
+      ]
+    },
+    {
+      "name": "jmespath",
+      "version": "1.1.0",
+      "artifacts": [
+        {
+          "filename": "jmespath-1.1.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/14/2f/967ba146e6d58cf6a652da73885f52fc68001525b4197effc174321d70b4/jmespath-1.1.0-py3-none-any.whl",
+          "sha256": "a5663118de4908c91729bea0acadca56526eb2698e83de10cd116ae0f4e97c64",
+          "size": 20419,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "numpy",
+      "version": "1.26.4",
+      "artifacts": [
+        {
+          "filename": "numpy-1.26.4-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/3a/d0/edc009c27b406c4f9cbc79274d6e46d634d139075492ad055e3d68445925/numpy-1.26.4-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "666dbfb6ec68962c033a450943ded891bed2d54e6755e35e5835d63f4f6931d5",
+          "size": 18252005,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "pandas",
+      "version": "2.2.3",
+      "artifacts": [
+        {
+          "filename": "pandas-2.2.3-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/cd/5f/4dba1d39bb9c38d574a9a22548c540177f78ea47b32f99c0ff2ec499fac5/pandas-2.2.3-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "c124333816c3a9b03fbeef3a9f230ba9a737e9e5bb4060aa2107a86cc0a497fc",
+          "size": 13058505,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "pyarrow",
+      "version": "19.0.1",
+      "artifacts": [
+        {
+          "filename": "pyarrow-19.0.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/a2/7a/845d151bb81a892dfb368bf11db584cf8b216963ccce40a5cf50a2492a18/pyarrow-19.0.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "f24faab6ed18f216a37870d8c5623f9c044566d75ec586ef884e13a02a9d62c5",
+          "size": 42178045,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "pyarrow-19.0.1-cp311-cp311-manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/b8/82/20f3c290d6e705e2ee9c1fa1d5a0869365ee477e1788073d8b548da8b64c/pyarrow-19.0.1-cp311-cp311-manylinux_2_28_x86_64.whl",
+          "sha256": "49a3aecb62c1be1d822f8bf629226d4a96418228a42f5b40835c1f10d42e4db6",
+          "size": 42084055,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "pydicom",
+      "version": "3.0.2",
+      "artifacts": [
+        {
+          "filename": "pydicom-3.0.2-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/46/e0/60466c6d712dad2cf807df315e39863e91609ffd1064ecb835994460bbda/pydicom-3.0.2-py3-none-any.whl",
+          "sha256": "abf971a5440f84dbaf42c4b6758e30e62480902584f8b270b9a5d146e278a07b",
+          "size": 2376822,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "pykwalify",
+      "version": "1.8.0",
+      "artifacts": [
+        {
+          "filename": "pykwalify-1.8.0-py2.py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/1f/fd/ac2161cce19fd67a18c269073f8e86292b5511acec6f8ef6eab88615d032/pykwalify-1.8.0-py2.py3-none-any.whl",
+          "sha256": "731dfa87338cca9f559d1fca2bdea37299116e3139b73f78ca90a543722d6651",
+          "size": 24860,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "pyradiomics",
+      "version": "3.0.1",
+      "artifacts": [
+        {
+          "filename": "pyradiomics-3.0.1.tar.gz",
+          "url": "https://files.pythonhosted.org/packages/1b/35/c7f7fb7affd302fd8107dcee6b6e7aaf3708b75ad69d5f9a3dfcadb73eaa/pyradiomics-3.0.1.tar.gz",
+          "sha256": "47c57f441d6cb7973fa3b2ea48d3948df78e3348e1c69e1e2ff19001601fc2f5",
+          "size": 34473030,
+          "packagetype": "sdist"
+        }
+      ]
+    },
+    {
+      "name": "python-dateutil",
+      "version": "2.9.0.post0",
+      "artifacts": [
+        {
+          "filename": "python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/ec/57/56b9bcc3c9c6a792fcbaf139543cee77261f3651ca9da0c93f5c1221264b/python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+          "sha256": "a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427",
+          "size": 229892,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "pytz",
+      "version": "2026.6",
+      "artifacts": [
+        {
+          "filename": "pytz-2026.6-py2.py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/b6/25/564f3fc5b70c1398d706c51f2b1470d0ea0b1b2f96fee67877b6f5bdf3b6/pytz-2026.6-py2.py3-none-any.whl",
+          "sha256": "7fed3fee8fd6bd4a2b7b75a8d56021d0624127bf69bd5691f115db929ac570b3",
+          "size": 506321,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "pywavelets",
+      "version": "1.9.0",
+      "artifacts": [
+        {
+          "filename": "pywavelets-1.9.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/d8/8c/f316a153f7f89d2753df8a7371d15d0faab87e709fe02715dbc297c79385/pywavelets-1.9.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+          "sha256": "d76b7fa8fc500b09201d689b4f15bf5887e30ffbe2e1f338eb8470590eb4521a",
+          "size": 4524936,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.4",
+      "artifacts": [
+        {
+          "filename": "pyyaml-6.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/9d/3e/c1c307b6c03e4ea7d86f166f14920ead07aecc35e88d873814d12aa2da66/pyyaml-6.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "sha256": "622aa875fa6533f25fedcffe23079357d65a690d462200afed5d8e9d0e01ebee",
+          "size": 828016,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "ruamel-yaml",
+      "version": "0.19.1",
+      "artifacts": [
+        {
+          "filename": "ruamel_yaml-0.19.1-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/b8/0c/51f6841f1d84f404f92463fc2b1ba0da357ca1e3db6b7fbda26956c3b82a/ruamel_yaml-0.19.1-py3-none-any.whl",
+          "sha256": "27592957fedf6e0b62f281e96effd28043345e0e66001f97683aa9a40c667c93",
+          "size": 118102,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "s3transfer",
+      "version": "0.19.3",
+      "artifacts": [
+        {
+          "filename": "s3transfer-0.19.3-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/e2/a4/88f9e10498759121060b8050a1554753dfc04df39bbbcc7aad9ecc8d9440/s3transfer-0.19.3-py3-none-any.whl",
+          "sha256": "24eb7535804306355e31c952a90022bf5b2f9d760f9a11062c7493a217c08553",
+          "size": 90252,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "simpleitk",
+      "version": "2.5.8",
+      "artifacts": [
+        {
+          "filename": "simpleitk-2.5.8-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/b8/be/66bb6a0119e86327e784fec32f586996760342d8cc53c3e5d143a8c34325/simpleitk-2.5.8-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+          "sha256": "4c6e27e172daf8c4075b62c01c1b25e0fc69ef35a3453f23db031ab321a20cef",
+          "size": 52784762,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "six",
+      "version": "1.17.0",
+      "artifacts": [
+        {
+          "filename": "six-1.17.0-py2.py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl",
+          "sha256": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
+          "size": 11050,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "tzdata",
+      "version": "2026.6",
+      "artifacts": [
+        {
+          "filename": "tzdata-2026.6-py2.py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl",
+          "sha256": "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec",
+          "size": 348210,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "urllib3",
+      "version": "2.8.0",
+      "artifacts": [
+        {
+          "filename": "urllib3-2.8.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+          "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+          "size": 135717,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    }
+  ]
+}

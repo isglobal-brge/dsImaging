@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "version": "0.7.0",
+  "provider_abi": "dsImaging-capability-1",
+  "core_abi": "dsImaging-reference-1",
+  "platforms": [
+    "linux-x86_64"
+  ],
+  "python": "3.11",
+  "disclosure": "Only opaque server-side assets and gated summaries; no images or individual rows.",
+  "model_recipe_contract": "dsImaging-model-bundle-1",
+  "container_policy": "Administrator supplied image@sha256 digest; no implicit pull; same offline smoke test required.",
+  "id": "radiomics-cpu",
+  "reserved": false,
+  "default_variant": "pyradiomics-3.0.1",
+  "variants": [
+    {
+      "id": "pyradiomics-3.0.1",
+      "lock": "locks/radiomics-cpu.txt",
+      "inventory": "locks/radiomics-cpu.json",
+      "runners": [
+        "pyradiomics_extract",
+        "dicom_convert",
+        "dsimaging_image_preprocess",
+        "mask_ops",
+        "imaging_qc_metrics",
+        "image_spatial",
+        "image_embeddings"
+      ],
+      "scripts": [
+        "dsimaging_dicom.py",
+        "dsimaging_dicom_convert.py",
+        "dsimaging_embeddings.py",
+        "dsimaging_extract.py",
+        "dsimaging_mask_ops.py",
+        "dsimaging_preprocess.py",
+        "dsimaging_qc_metrics.py",
+        "dsimaging_spatial.py",
+        "dsimaging_utils.py",
+        "sitecustomize.py"
+      ],
+      "smoke": "radiomics-parquet-v1",
+      "torch_variant": null,
+      "requires_model": false,
+      "resources": {
+        "cpu_slots": 2,
+        "memory_mb": 6144,
+        "gpus": 0
+      }
+    }
+  ],
+  "model_recipes": null
+}

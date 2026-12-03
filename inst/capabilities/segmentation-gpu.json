@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "version": "0.7.0",
+  "provider_abi": "dsImaging-capability-1",
+  "core_abi": "dsImaging-reference-1",
+  "platforms": [
+    "linux-x86_64"
+  ],
+  "python": "3.11",
+  "disclosure": "Only opaque server-side assets and gated summaries; no images or individual rows.",
+  "model_recipe_contract": "dsImaging-model-bundle-1",
+  "container_policy": "Administrator supplied image@sha256 digest; no implicit pull; same offline smoke test required.",
+  "id": "segmentation-gpu",
+  "reserved": false,
+  "default_variant": "monai-cuda124",
+  "variants": [
+    {
+      "id": "monai-cuda124",
+      "lock": "locks/segmentation-monai-cuda124.txt",
+      "inventory": "locks/segmentation-monai-cuda124.json",
+      "runners": [
+        "monai_bundle_infer"
+      ],
+      "scripts": [
+        "dsimaging_dicom.py",
+        "dsimaging_model_bundles.py",
+        "dsimaging_seg_monai.py",
+        "dsimaging_utils.py",
+        "sitecustomize.py"
+      ],
+      "smoke": "monai-nifti-v1",
+      "torch_variant": "cuda12.4",
+      "requires_model": true,
+      "resources": {
+        "cpu_slots": 2,
+        "memory_mb": 6144,
+        "gpus": 1
+      }
+    }
+  ],
+  "model_recipes": "model-recipe.schema.json"
+}
