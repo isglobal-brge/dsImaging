@@ -1,10 +1,22 @@
 # Frozen Pai CT foundation model
 
-`foundation-model` is an optional administrator-prepared capability. The analyst
-calls `dsImagingClient::ds.imaging.foundation_model(conns, handle="img",
-profile="pai_ct_research_sitk_v1")`;
-no model path, weight URL, runner name, YAML or raw job specification is accepted.
-The resulting workflow yields an opaque server-side `embedding_table` asset.
+`foundation-model` is an optional administrator-prepared capability. After
+ordinary DataSHIELD login, the analyst uses the same study plan lifecycle as
+radiomics and segmentation:
+
+```r
+study <- dsImagingClient::ds.imaging.open(datasources = conns, resource = "images")
+plan <- study$foundation_model(profile = "pai_ct_research_sitk_v1")
+plan$check()
+run <- plan$submit()
+run$wait()
+run$assign("embeddings")
+```
+
+Submission repeats the readiness and scientific-settings check at every site.
+The resulting workflow yields an opaque server-side `embedding_table` asset;
+assignment creates an ordinary server-side data.frame. No model path, weight
+URL, runner name, YAML or raw job specification is accepted.
 Its `features.csv` has one row per admitted case, `feature_0001` through
 `feature_4096`, `risk_score` and `risk_group`. Neither images nor these rows are
 aggregate results. Approved per-site evaluation consumes the score locally.

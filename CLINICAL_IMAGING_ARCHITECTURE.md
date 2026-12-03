@@ -145,7 +145,11 @@ Canonical server methods:
 - `imagingRadiomicsPublishCollectionDS()`
 - `imagingSegmentationValidateMasksDS()`
 
-Canonical client functions:
+The preferred analyst entry point is `ds.imaging.open()`. Its
+`study$radiomics()`, `study$foundation_model()` and `study$segmentation()` plans
+share `check()` → `submit()` → `wait()` → `assign()`. Assignment keeps features
+and mask references on the servers. Standalone client functions remain available
+for composition and compatibility:
 
 - `ds.imaging.capabilities()`
 - `ds.imaging.install_model()`

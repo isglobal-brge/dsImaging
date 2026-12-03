@@ -4,6 +4,8 @@
   foundation models. Submissions reject settings changed since preflight; saved
   study runs recover under fresh collection authorization. Derived masks remain
   opaque server-side references and feature assignment retains dsBase gates.
+  Identical model content agrees across sites with different installation dates
+  or mirrors; changed weights and scientific runtime settings do not.
 * Radiomics plans accept newly derived mask aliases through the existing sealed
   asset workflow; existing-mask segmentation can assign those derived masks too.
 * The complete data-manager tool is distributed as `dsimaging-store` 0.4.0.

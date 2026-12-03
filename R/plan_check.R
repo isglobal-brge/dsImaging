@@ -65,7 +65,26 @@ imagingPlanCheckDS <- function(request_encoded) {
   result
 }
 
-# Scientific identities contain normalized settings and model pins, never paths.
+# Compare scientific model content across sites. The complete local manifest
+# also records mirror URLs and installation dates; those belong to runtime
+# provenance and must not make identical models disagree scientifically.
+.imaging_plan_model_identity <- function(capability) {
+  model <- .imaging_capability_receipt(capability)$model
+  if (is.null(model)) return(NULL)
+  manifest <- tryCatch(suppressWarnings(jsonlite::fromJSON(model$manifest_path,
+    simplifyVector = FALSE)), error = function(e) NULL)
+  # Capability readiness independently checks the prepared manifest and files.
+  if (is.null(manifest)) return(NULL)
+  files <- lapply(manifest$files, function(x) x[c("path", "size", "sha256")])
+  files <- files[order(vapply(files, `[[`, character(1), "path"))]
+  compute_derivation_hash(contract = "imaging-plan-model-v1",
+    provider = manifest$provider, task = manifest$task,
+    upstream_version = manifest$upstream_version, runtime = manifest$runtime,
+    files = files)
+}
+
+# Scientific identities contain normalized settings and model pins, never
+# local installation paths. Bundle-relative model names bind runtime roles.
 .imaging_other_plan <- function(req, operation = req$operation) {
   image_asset <- .imaging_safe_name(req$image_asset %||% "images", "image_asset")
   if (identical(operation, "foundation_model")) {
@@ -78,8 +97,7 @@ imagingPlanCheckDS <- function(request_encoded) {
     ids <- .imaging_capabilities_for_segmenter(settings)
     name <- settings$provider
   } else stop("Unsupported imaging plan operation.", call. = FALSE)
-  models <- stats::setNames(lapply(ids, function(id)
-    .imaging_capability_receipt(id)$model$manifest_sha256), ids)
+  models <- stats::setNames(lapply(ids, .imaging_plan_model_identity), ids)
   list(operation = operation, profile = name, capabilities = ids,
     effective_settings_fingerprint = compute_derivation_hash(
       contract = "imaging-plan-v1", operation = operation,

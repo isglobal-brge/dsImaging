@@ -11,6 +11,7 @@ local_plan_readiness <- function(.env = parent.frame()) {
       validated = TRUE, enabled = state$ready, model_ready = TRUE, ready = state$ready,
       reason_code = if (state$ready) "ready" else "disabled", runtime_fingerprint = strrep("b", 64)),
     .imaging_capability_receipt = function(id) list(variant = "synthetic", model = list(manifest_sha256 = state$model)),
+    .imaging_plan_model_identity = function(id) state$model,
     .imaging_require_segmenter = function(...) TRUE,
     .imaging_worker_manifest = function(...) { if (!state$inputs) stop("/private/patient"); list() },
     .imaging_worker_collection_map = function(...) list(),
@@ -37,6 +38,36 @@ test_that("segmentation and foundation preflight report readiness without execut
     expect_false(any(grepl("private|patient|seed", unlist(result))))
     state$inputs <- TRUE
   }
+})
+
+test_that("identical model content agrees across different installation metadata", {
+  root <- withr::local_tempdir()
+  path <- file.path(root, "manifest.json")
+  local_mocked_bindings(.imaging_capability_receipt = function(id)
+    list(model = list(manifest_path = path)), .package = "dsImaging")
+  manifest <- list(provider = "fmcib", task = "pai-ct-v1", upstream_version = "0.0.1a21",
+    download_date = "2026-01-01", source_url = "file:///private/mirror-a",
+    runtime = list(encoder = "encoder.bin", head = "head.bin", survival_class = 1L),
+    files = list(list(path = "encoder.bin", size = 10L, sha256 = strrep("a", 64),
+      url = "file:///private/mirror-a/encoder.bin"),
+      list(path = "head.bin", size = 2L, sha256 = strrep("b", 64))))
+  fingerprint <- function() {
+    jsonlite::write_json(manifest, path, auto_unbox = TRUE)
+    dsImaging:::.imaging_other_plan(list(operation = "foundation_model",
+      profile = "pai_ct_research_sitk_v1"))$effective_settings_fingerprint
+  }
+  original <- fingerprint()
+  manifest$download_date <- "2026-12-03"
+  manifest$source_url <- "https://mirror-b.example/model"
+  manifest$files[[1L]]$url <- "https://mirror-b.example/encoder.bin"
+  manifest$files <- rev(manifest$files)
+  expect_identical(fingerprint(), original)
+  manifest$files[[1L]]$sha256 <- strrep("c", 64)
+  expect_false(identical(fingerprint(), original))
+  manifest$files[[1L]]$sha256 <- strrep("b", 64)
+  expect_identical(fingerprint(), original)
+  manifest$runtime$survival_class <- 0L
+  expect_false(identical(fingerprint(), original))
 })
 
 test_that("plan fingerprints cover normalized settings and model pins and are enforced at submission", {
