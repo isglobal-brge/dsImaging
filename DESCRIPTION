@@ -43,6 +43,7 @@ Suggests:
     testthat (>= 3.0.0),
     withr
 AggregateMethods:
+    imagingMapSummaryDS,
     imagingEvaluateDS,
     imagingMetadataDS,
     imagingValidateDS,

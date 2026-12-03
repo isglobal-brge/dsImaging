@@ -3,6 +3,8 @@
 S3method(print,ImagingDatasetDescriptor)
 export(imaging_evaluation_register)
 export(imagingEvaluateDS)
+export(imagingMapSummaryDS)
+export(imaging_map_summary_register)
 export(imagingProcessFoundationModelDS)
 export(ImagingDatasetResourceClient)
 export(ImagingDatasetResourceResolver)
