@@ -17,12 +17,11 @@ durable execution.
 | `dsHPC` | Durable job and pipeline runtime, shared scheduler state, adaptive resource limits, backend execution, container/GPU policy, result references. |
 | `dsImaging` | Server-side imaging domain package: manifests, backends, catalog, masks, segmentation, radiomics, derived imaging assets, runner registration, publishers. |
 | `dsImagingClient` | User-facing client DSL: dataset/catalog queries, segmenter/profile constructors, workflow submission, collection status/publish helpers. |
-| `dsimaging-store` | Optional data-store/controller layer that prepares and publishes image collections as manifest-backed datasets consumable by `dsImaging`. |
+| dsImaging manager | Optional data-store/controller layer that prepares and publishes image collections as manifest-backed datasets consumable by `dsImaging`. |
 | `dsFlower` | Consumer of analysis-ready feature tables, masks, and image-derived datasets; it should not run segmentation/radiomics itself. |
 
-`dsRadiomics` should no longer be a required production package. Radiomics is a
-module inside `dsImaging`, because the operational unit is the full image
-analysis lifecycle: images -> masks -> features -> derived assets.
+Radiomics is a module inside `dsImaging`. The operational unit is the full
+image analysis lifecycle: images -> masks -> features -> derived assets.
 
 ## Internal Module Layout
 
@@ -121,7 +120,7 @@ families under one package namespace:
 
 | Family | Required Functions |
 | --- | --- |
-| Dataset ingestion | File/S3 manifests, `dsimaging-store` manifest consumption, content hash indexes, sample manifests, labels, multi-root datasets. |
+| Dataset ingestion | File/S3 manifests, dsImaging manager manifest consumption, content hash indexes, sample manifests, labels, multi-root datasets. |
 | Format support | NIfTI, NRRD, MHA/MHD, DICOM series, DICOM SEG, RTSTRUCT/RTDOSE/RTPLAN references, PNG/JPEG masks for 2D workflows. |
 | Preprocessing | DICOM-to-NIfTI conversion hooks, resampling, intensity normalization, clamping/windowing, float32 casting; orientation canonicalization, cropping, bias correction, and registration are extension runner targets. |
 | Segmentation | Existing masks, CT threshold, LungMask, TotalSegmentator, nnU-Net, MONAI bundles, multi-label masks, ROI selection, and mask post-processing; external/custom runner registration is handled through dsHPC runner YAML. |
@@ -151,13 +150,13 @@ Canonical client functions:
 - `ds.imaging.capabilities()`
 - `ds.imaging.install_model()`
 - `ds.imaging.models()`
-- `ds.imaging.segmenter.*()`
+- `ds.imaging.segmenter.ct_lung_threshold()` and the other segmenter constructors
 - `ds.imaging.dicom.convert()`
 - `ds.imaging.preprocess()`
 - `ds.imaging.mask.operation()`
 - `ds.imaging.qc.metrics()`
 - `ds.imaging.segment()`
-- `ds.imaging.radiomics.profile.*()`
+- `ds.imaging.radiomics.profile.ibsi_ct_3d()` and the other profile constructors
 - `ds.imaging.radiomics.extract()`
 - `ds.imaging.radiomics.segment_and_extract()`
 - `ds.imaging.radiomics.process_collection()`
@@ -166,10 +165,8 @@ Canonical client functions:
 - `ds.imaging.radiomics.features()`
 - `ds.imaging.masks()`
 
-The public API is intentionally `imaging*DS` and `ds.imaging.*`. The former
-`radiomics*DS`, `ds.radiomics.*`, and `ds.segmenter.*` compatibility wrappers
-were removed before production use so documentation, tests, and demos converge
-on one namespace.
+The public API uses `imaging*DS` and `ds.imaging.*`.
+See [NEWS](NEWS.md) for namespace and API migration.
 
 ## Configuration Surface
 

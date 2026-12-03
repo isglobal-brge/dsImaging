@@ -1,3 +1,29 @@
+# dsImaging 0.7.0: migration by role
+
+* **Data manager:** regenerate Resource settings in dsImaging manager 0.4.0.
+  New `imaging+collection` Resources pin immutable relational releases; schema-1
+  Resources remain readable. Preserve patient mappings and clinical-table keys.
+* **DataSHIELD administrator:** select a prepared 0.7.0 flavour with dsHPC 0.5.0
+  for compute. Register the manager's URL/credentials directly; new filesystem
+  Resources need no registry mount. S3 uses Paws with separate endpoint/region
+  and renewing SDK profiles. Resynchronize DESCRIPTION method allowlists and
+  remove unrestricted `c`/`list` aliases. Choose shared/scoped policy deliberately;
+  the asset catalogue remains shared within an authorized collection.
+* **Analyst:** replace bespoke imaging evaluation with patient-table assignment,
+  ordinary `ds.merge` and dsBase/dsSurvival statistics. Use open → plan → check →
+  submit → wait → assign, standard `datasources`/`newobj` and combine/split/both
+  summaries. Save public run references; fresh recovery reauthorizes the exact
+  collection and checks scientific/runtime identities. Small cohorts remain gated.
+* **Developer:** use the dsHPC typed SDK and request-v1 runners, stage immutable
+  inputs without Resource credentials, and validate v2 publication against the
+  exact roster. Do not reuse stale outputs or per-patient cross-workflow caches.
+* **Storage rollout:** back up catalog plus artifacts, drain sealed runtimes before
+  changing them, and rederive masks affected by the earlier RTSTRUCT transpose.
+  Revocation does not purge active sessions, RAM or independent backups; coordinate
+  those explicitly. Removed evaluation/ROI ledgers are not required for migration.
+* Replaced historical tutorial front pages with precomputed analyst articles on
+  pinned public samples; retained scientific suppression and capability failures.
+
 # Plug-and-play patient tables (development 0.7.0, 2026-12-03)
 
 * Read released collection contract 1.x directly from filesystem or S3 Resources.
@@ -37,7 +63,7 @@
 
 Earlier entries below describe historical behavior superseded by this change.
 
-# dsImaging 0.7.0 (unreleased)
+# Earlier 0.7.0 development snapshots (superseded)
 
 * Require dsHPC 0.5.0 for optional execution. Use installed request-v1 runners,
   typed immutable inputs/outputs, SDK submission, and v2 scientific validators
@@ -115,7 +141,7 @@ Earlier entries below describe historical behavior superseded by this change.
 # dsImaging 0.6.1
 
 * Radiomics feature tables loaded with `imagingLoadAssetDS()` (and the radiomics
-  workflow loader) can be passed directly to `dsFlower::ds.flower.fit()` as an R
+  workflow loader) can be passed directly to the `dsFlower` fitting API as an R
   data frame or an Arrow table, as the specification describes. dsImaging now
   registers each exact admitted export privately (same session, authoritative
   patient roster, collection seal and declared target) so dsFlower 0.7.1 can

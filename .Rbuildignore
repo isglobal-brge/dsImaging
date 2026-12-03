@@ -4,3 +4,13 @@
 ^DESIGN_MODEL_BUNDLES[.]md$
 ^[.]validation$
 ^[.]git$
+
+^_pkgdown[.]yml$
+
+^site$
+
+^pkgdown$
+
+^vignettes/.*[.]orig$
+
+^tools/articles$

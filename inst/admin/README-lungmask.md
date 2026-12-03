@@ -52,15 +52,20 @@ In the site's administrator R session, point the normal model directory option
 at the same directory and adopt the locked runtime:
 
 ```r
-options(dsimaging.analysis.home = "/site/dsimaging",
-        dsimaging.analysis.models_dir = "/site/models",
-        dshpc.home = "/site/dshpc")
+options(
+  dsimaging.analysis.home = "/site/dsimaging",
+  dsimaging.analysis.models_dir = "/site/models",
+  dshpc.home = "/site/dshpc"
+)
 # A fresh custom installation needs the ordinary dsHPC runner store.
-dir.create(file.path(getOption("dshpc.home"), "runners"), recursive = TRUE,
-           showWarnings = FALSE, mode = "0700")
+dir.create(file.path(getOption("dshpc.home"), "runners"),
+  recursive = TRUE,
+  showWarnings = FALSE, mode = "0700"
+)
 dsImaging::prepare("segmentation-lungmask",
   python = "/site/venvs/lungmask/bin/python", variant = "lungmask-cpu",
-  model = list(provider = "lungmask", task = "R231"), enable = TRUE)
+  model = list(provider = "lungmask", task = "R231"), enable = TRUE
+)
 ```
 
 Use variant `lungmask-cuda121` for the CUDA runtime. The doctor verifies all
@@ -73,9 +78,8 @@ configured paths when adopting this example.
 ## Prepare LCTSC and establish parity
 
 `lctsc-test-series.csv` freezes the 24 official test cases and their CT/RTSTRUCT
-series UIDs from the public TCIA LCTSC release (CC BY 3.0). S1 is MAASTRO,
-S2 MD Anderson, S3 MSKCC. The NBIA metadata's `Site=MGH` is not that acquisition
-site key. The complete CT inventory must match the RTSTRUCT references;
+series UIDs from the public TCIA LCTSC release (CC BY 3.0). The collection
+defines the acquisition-site keys; the NBIA `Site` field is not that key. The complete CT inventory must match the RTSTRUCT references;
 duplicate instances, inconsistent geometry and mismatched patients fail.
 `NumberOfSeriesRelatedInstances` is checked when supplied; it is optional and
 absent from the downloaded LCTSC instances.
@@ -111,7 +115,7 @@ millimetres; a separate SciPy cKDTree implementation checks the distance
 calculation. This is a declared convention, and the LCTSC publication supplies
 no LCTSC-specific HD95 target. Missing required references remain missing.
 
-## Full cohort on Claude's pod
+## Full test cohort on a GPU host
 
 After preparing the CUDA runtime/checkpoint, run:
 
@@ -138,4 +142,4 @@ Sources: [paper](https://doi.org/10.1186/s41747-020-00173-2),
 [pinned LungMask code](https://github.com/JoHof/lungmask/tree/0653c7019200eb27253c540f731583466fc3c304),
 [original R231 release](https://github.com/JoHof/lungmask/releases/tag/v0.0),
 [LCTSC](https://www.cancerimagingarchive.net/collection/lctsc/),
-[acquisition-site mapping](https://doi.org/10.1002/mp.14107).
+[collection publication](https://pubmed.ncbi.nlm.nih.gov/32128809/).

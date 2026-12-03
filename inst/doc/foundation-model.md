@@ -96,8 +96,10 @@ Use the supplied CPU wheel inventory/lock to provision a CPython 3.11 runtime,
 then run:
 
 ```r
-prepare("foundation-model", python="/opt/pai/bin/python", variant="pai-cpu",
-        model=list(provider="fmcib", task="pai-ct-v1"), enable=TRUE)
+prepare("foundation-model",
+  python = "/opt/pai/bin/python", variant = "pai-cpu",
+  model = list(provider = "fmcib", task = "pai-ct-v1"), enable = TRUE
+)
 ```
 
 The prepared runtime pins Torch 2.5.1+cpu, MONAI 1.4.0, ITK 5.4.0 and
@@ -111,8 +113,10 @@ public samples with feature `atol=rtol=1e-4` and absolute risk tolerance `1e-5`.
 For bounded tests only:
 
 ```r
-prepare("foundation-model", python=Sys.which("python3"),
-        variant="synthetic", enable=TRUE)
+prepare("foundation-model",
+  python = Sys.which("python3"),
+  variant = "synthetic", enable = TRUE
+)
 # The analyst must explicitly choose profile="pai_ct_synthetic_v1".
 ```
 

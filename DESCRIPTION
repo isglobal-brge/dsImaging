@@ -33,6 +33,9 @@ Imports:
     R6,
     httr
 Suggests:
+    pkgdown,
+    rmarkdown,
+    knitr,
     arrow,
     aws.s3 (>= 0.3.22),
     paws.storage (>= 0.11.0),
@@ -84,3 +87,5 @@ AssignMethods:
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.2
+URL: https://isglobal-brge.github.io/dsImaging/,
+    https://github.com/isglobal-brge/dsImaging

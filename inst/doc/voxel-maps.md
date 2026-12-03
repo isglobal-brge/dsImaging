@@ -13,16 +13,22 @@ voxel execution and NIfTI serialization. Use the standard imaging ASSIGN method;
 
 ```r
 study <- dsImagingClient::ds.imaging.open(conns, resource = "images")
-plan <- study$radiomics(masks = "masks", profile = "voxel_map_firstorder:v1",
-  settings = list(kernel_radius = 2L, masked_kernel = TRUE, voxel_batch = 256L,
-    parameters = list(featureClass = list(firstorder = c("Mean", "Entropy")),
-      imageType = list(Original = list(), LoG = list(sigma = c(1, 2))))))
-plan$check()                         # all sites, settings/runtime fingerprints
+plan <- study$radiomics(
+  masks = "masks", profile = "voxel_map_firstorder:v1",
+  settings = list(
+    kernel_radius = 2L, masked_kernel = TRUE, voxel_batch = 256L,
+    parameters = list(
+      featureClass = list(firstorder = c("Mean", "Entropy")),
+      imageType = list(Original = list(), LoG = list(sigma = c(1, 2)))
+    )
+  )
+)
+plan$check() # all sites, settings/runtime fingerprints
 run <- plan$submit()
 run$wait()
 dsImagingClient::ds.imaging.reference(conns, "maps", asset = run$status())
 run$assign("roi")
-dsBaseClient::ds.mean("roi$original_firstorder_Mean_mean", type="both", datasources=conns)
+dsBaseClient::ds.mean("roi$original_firstorder_Mean_mean", type = "both", datasources = conns)
 ```
 
 The standalone `radiomics.extract`, `segment_and_extract`, and batched collection
@@ -133,9 +139,11 @@ dsImaging::prepare("radiomics-cpu", python = prepared_python)
 Operators can adjust capacity limits for their installation when needed:
 
 ```r
-options(dsimaging.voxel.limits = list(kernel_radius = 10L, voxel_batch = 4096L,
+options(dsimaging.voxel.limits = list(
+  kernel_radius = 10L, voxel_batch = 4096L,
   input_voxels = 512 * 1024^2, output_bytes = 8 * 1024^3,
-  memory_mb = 6144L, timeout_secs = 3600L))
+  memory_mb = 6144L, timeout_secs = 3600L
+))
 ```
 
 All six caps are administrator-adjustable positive integers. They are copied

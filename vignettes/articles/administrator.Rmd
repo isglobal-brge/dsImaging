@@ -1,0 +1,195 @@
+---
+title: "Connect a collection: DataSHIELD administration"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Connect a collection: DataSHIELD administration}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Choose a prepared dsImaging 0.7.0 Rock/Armadillo profile, create the Resource
+from the dsImaging manager's fields, and grant access. That is the routine
+administrator workflow. Capability installation belongs to the profile builder;
+there is no per-study registration, roster, analysis contract or bespoke threshold.
+
+## Profile and Resource
+
+| Profile | Included capability |
+| --- | --- |
+| `resource-file` | Filesystem collection admission, metadata and private references |
+| `resource-s3-parquet` | Paws S3 transport and Arrow Parquet support |
+| `radiomics-cpu` | dsHPC execution, QC and locked PyRadiomics |
+| `segmentation-gpu` | MONAI and locked CUDA runtime, requiring deployed GPU/model validation |
+
+Use an image built for Rock or Armadillo and pin its digest. The repository's
+`deployment/` recipes are build inputs, not published image names. Threshold,
+LungMask, TotalSegmentator and foundation-model capabilities are optional custom
+profile additions. A prepared profile includes the supervised worker and local
+state permissions. Standalone runner containers remain disabled until their SDK
+staging/model contracts are validated; Python within a platform flavour is a
+supported host runtime.
+
+For **Opal**, paste the manager's Project, Name, URL, Identity and Secret into
+the Resource form. The **Released imaging collection** form also accepts its
+complete settings JSON. Select the prepared Rock profile and authorize Resource
+use. For **Armadillo**, upload the protected collection descriptor, then register
+the generated raw-object URL with format `dsimaging-collection:1`; outer identity
+and secret are empty. The descriptor contains storage credentials. Keep raw
+object downloads administrator-only; the internal Resource JWT fetches the
+descriptor and is discarded before storage access.
+
+The `imaging+collection` URL pins the revision and manifest SHA-256. It never
+follows `current.json`. Mount filesystem data read-only at the exact absolute
+path named by that URL. S3 endpoints must be reachable from compute nodes; install
+private CA certificates in their trust store. Keep writer credentials with the
+manager and give the Resource dedicated reader credentials. Temporary credential
+JSON contains `secret_access_key` and `session_token`; fixed tokens expire.
+For renewal, use a prepared SDK role/profile with secret `{"profile":"reader"}`
+and empty identity, or leave both empty for the node SDK credential chain.
+
+For scripted Opal registration, run this locally as an administrator after
+establishing your authenticated `opal` connection:
+
+```r
+settings <- jsonlite::read_json("manager-settings.json", simplifyVector = FALSE)
+resource <- dsImaging::imaging_collection_resource(settings)
+opalr::opal.resource_create(
+  opal,
+  project = settings$resource$project,
+  name = settings$resource$name,
+  url = resource$url,
+  identity = resource$identity,
+  secret = resource$secret
+)
+```
+
+Keep the settings file private. The helper also accepts explicit `identity` and
+`secret` arguments when credentials are delivered separately. Analysts receive
+only the logical Resource name. Keep imaging metadata to identifiers and the
+single declared label; clinical covariates belong in the clinical table.
+
+## Defaults and health
+
+No imaging-specific disclosure settings are necessary. dsImaging reads the
+standard option and then `default.<option>`; malformed count thresholds revert
+to the default. dsBase owns statistics on assigned one-row-per-patient tables.
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `nfilter.subset` | `3` | Exact imaging patient count only at or above the threshold |
+| `nfilter.tab` | `3` | Withhold the whole label table if any nonzero cell is smaller |
+| `nfilter.glm` | `0.33` | dsBase maximum model-parameter/sample ratio |
+| `nfilter.levels.max` | `40` | Maximum discovered level-list length |
+| `nfilter.levels.density` | `0.33` | Maximum level-count/patient-count ratio |
+| `nfilter.string` | `80` | String-length control |
+| `dshpc.queue_visibility` | `"shared"` | Node-wide shared logical tracking and reference assignment |
+| `dshpc.admin_key` / `dshpc.admin_key_file` | unset | Remote administration disabled |
+| `dshpc.worker_autostart` | `FALSE` | Use the prepared supervised worker |
+| `dsimaging.analysis.home` | `/var/lib/dsimaging` | Private durable imaging state; falls back to `dsimaging.data_dir` |
+
+The dsHPC generic count-summary channel additionally uses a floor of at least
+three and power-of-two buckets. This protects reusable, cross-session workflow
+summaries; imaging metadata uses exact dsBase-aligned counts. Assignment itself
+allows small cohorts. Do not lower gates to make a demonstration model fit.
+
+Run health checks in the deployed compute profile, with its normal state and
+runtime environment:
+
+```r
+dsImaging::doctor()
+dsImaging::doctor(validate = TRUE)
+```
+
+Readiness distinguishes configured, installed, validated, enabled and model-ready.
+A runner file alone is insufficient. Synchronize effective platform method lists
+with `DESCRIPTION`; administrator methods can be omitted from analyst profiles.
+There should be no unrestricted `c` or `list` aggregate aliases.
+
+Only for a custom installation, adopt an already installed, hash-locked runtime:
+
+```r
+dsImaging::prepare(
+  "radiomics-cpu",
+  python = "/opt/radiomics/bin/python"
+)
+dsImaging::prepare(
+  "segmentation-cpu",
+  variant = "threshold",
+  python = "/opt/threshold/bin/python"
+)
+dsImaging::doctor(validate = TRUE)
+```
+
+Successful preparation enables the capability by default. Offline installation
+from prefetched locks uses `install = TRUE`, `library` and `wheelhouse`. Learned
+models need verified bundles; GPU profiles need host/device validation. A normal
+analyst call never installs packages or downloads weights. Prepared receipts bind
+imaging runtime identity without a manually supplied revision. An optional
+`DSHPC_RUNTIME_REVISION` also seals the compute deployment and enables eligible
+whole-job caching. Preserve sealed runtimes until their jobs finish.
+
+## Shared knowledge is a node policy
+
+With `dshpc.queue_visibility = "shared"`, all authenticated analysts on the node
+can enumerate logical workflow IDs, coarse queued/running/terminal state and
+neutral analysis/imaging kind. Paging reveals the exact number of logical
+workflows. Owners, timestamps, labels, patient counts, child jobs, logs and paths
+are hidden. A reusable result is assigned only as an opaque server reference.
+
+`dshpc.queue_visibility = "scoped"` disables every shared tracking/list/result/
+output/assignment method, including for the submitter. It does not construct an
+identity-aware "my jobs" view. Capability-scoped jobs continue to require their
+private bearer. Imaging collection authorization remains a separate boundary:
+co-authorized analysts can enumerate and reuse active global collection assets
+server-side under either queue policy. IDs, coarse kind and modality reveal which
+analysis kinds exist. Exact collection seal, roster and multiplicity must match;
+subsequent values still pass dsBase gates. Use separate stores and OS identities
+for incompatible trust domains; the fallback process owner is not an authenticated
+analyst identity.
+
+## Optional node-wide admin key
+
+Leave remote administration disabled unless needed. If enabled, anyone presenting
+the key through an authorized DataSHIELD session can list/cancel jobs across the
+node. Prefer an operator-only profile, keeping administrative methods out of the
+analyst profile. It is a high-value bearer secret, not a per-user password.
+
+For dsHPC, configure `dshpc.admin_key_file` (or `DSHPC_ADMIN_KEY_FILE`) to a regular,
+non-symlink JSON file owned by the operator and readable only by the service
+account (mode `0600`, maximum 16 KiB). It contains one or two SHA-256 digests of
+raw UTF-8 keys, never plaintext. A replacement template is:
+
+```json
+{
+  "schema_version": 1,
+  "keys": [
+    {"sha256": "REPLACE_WITH_64_LOWERCASE_HEX_DIGEST"}
+  ]
+}
+```
+
+Generate a high-entropy secret in the site's secret manager, calculate its SHA-256
+without R serialization, and write the digest. The placeholder above deliberately
+cannot authenticate. Rotate by atomically replacing the file with the old and new
+digests; give the old entry `expires_at` in UTC `YYYY-MM-DDTHH:MM:SSZ` form. Deliver
+the new secret privately, then atomically remove the old entry. At most two keys
+are accepted. The file is read on each check; invalid configuration fails closed.
+The file takes precedence over plaintext `dshpc.admin_key`. dsHPC performs fixed
+size constant-time comparisons and defaults to 60 authentication attempts per
+minute node-wide (`dshpc.admin_auth_limit`).
+
+The dsImaging methods `imagingInstallModelDS` and
+`imagingRadiomicsCancelCollectionDS` currently read only `dshpc.admin_key` (including
+its default/environment fallback). They compare full SHA-256 digests but do not
+use dsHPC's hash-file rotation or rate limiter. A hash file alone leaves these
+methods disabled. Prefer local `install_model()` and operator maintenance, or
+isolate the plaintext-key methods on an operator profile and rotate their
+configuration explicitly. Do not assume one key configuration enables both APIs.
+
+## Operational boundary
+
+State uses local SQLite/WAL on one control host. Separate worker processes must
+receive the same prepared configuration. Resource revocation blocks later access;
+it cannot erase already assigned tables, worker RAM or backups. Drain work and
+coordinate cache/session/backup deletion before completing an erasure receipt.
+No automatic compute-cache deletion acknowledgement is implemented.

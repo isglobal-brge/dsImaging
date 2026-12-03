@@ -106,7 +106,9 @@ dsImaging::install_model("lungmask", "R231")
 
 # Or through the authenticated DataSHIELD administrator endpoint:
 dsImagingClient::ds.imaging.install_model(
-  conns, admin_key, provider = "lungmask", task = "R231")
+  conns, admin_key,
+  provider = "lungmask", task = "R231"
+)
 ```
 
 The remote method remains `imagingInstallModelDS()` and requires

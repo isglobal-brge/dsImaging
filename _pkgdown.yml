@@ -1,0 +1,137 @@
+url: https://isglobal-brge.github.io/dsImaging/
+template:
+  bootstrap: 5
+destination: site
+reference:
+- title: 'Administrator: resources and capabilities'
+  contents:
+  - doctor
+  - imagingCapabilitiesDS
+  - imagingDescribeProfileDS
+  - imagingInstallModelDS
+  - imagingListModelsDS
+  - imagingListProfilesDS
+  - imagingProcessFoundationModelDS
+  - imaging_collection_resource
+  - install_model
+  - list_imaging_radiomics_profiles
+  - list_installed_models
+  - list_radiomics_profiles
+  - list_segmentation_models
+  - prepare
+  - read_imaging_radiomics_profile
+  - read_radiomics_profile
+  - register_segmentation_model
+- title: 'Developer: resources and private storage'
+  contents:
+  - ImagingDatasetResourceClient
+  - ImagingDatasetResourceResolver
+  - backend_fetch_manifest
+  - backend_get_file
+  - backend_head
+  - backend_list
+  - backend_put_directory
+  - backend_put_file
+  - get_sample_manifest
+  - imagingMaterializeReference
+  - imagingResolveReference
+  - list_sample_manifests
+  - storage_backend
+  - upsert_sample_manifest
+- title: 'Developer: assets and workflow integration'
+  contents:
+  - build_hash_index
+  - claim_or_reuse_generation
+  - claim_pending_items
+  - cleanup_stale_generations
+  - complete_item_atomic
+  - compute_collection_fingerprints
+  - compute_derivation_hash
+  - compute_image_derivation_hash
+  - diff_hash_index
+  - dsimaging-options
+  - fail_generation
+  - find_asset_by_hash
+  - get_content_hashes
+  - get_generation
+  - get_generation_items
+  - get_sample_primary_path
+  - imagingSegmentationGetMaskPaths
+  - imaging_dataset_descriptor
+  - imaging_descriptor_from_id
+  - increment_generation_counter
+  - list_imaging_analysis_envs
+  - print.ImagingDatasetDescriptor
+  - promote_asset_alias
+  - publish_generation
+  - read_hash_index
+  - reconcile_generation_counters
+  - record_item_status
+  - register_derived_asset
+  - resolve_feature_table_asset
+  - seed_content_hashes
+  - start_content_hash_listener
+  - store_content_hashes
+  - update_generation
+  - validate_imaging_dataset
+  - write_hash_index
+- title: 'DataSHIELD methods: assignment and safe observation'
+  contents:
+  - imagingAssetCatalogDS
+  - imagingAssetsDS
+  - imagingCollectionPublishDS
+  - imagingCollectionRecoverDS
+  - imagingCollectionStatusDS
+  - imagingConvertCollectionDS
+  - imagingDestroyDS
+  - imagingFeatureViewDS
+  - imagingFeatureViewDestroyDS
+  - imagingInitDS
+  - imagingLabelDistDS
+  - imagingLoadAssetDS
+  - imagingLoadRadiomicsFeaturesDS
+  - imagingMetadataDS
+  - imagingPlanCheckDS
+  - imagingProcessAssetWorkflowDS
+  - imagingProcessQcCollectionDS
+  - imagingProcessRadiomicsAssetDS
+  - imagingProcessRadiomicsCollectionDS
+  - imagingProcessSegmentAndExtractDS
+  - imagingProcessSegmentationCollectionDS
+  - imagingPublishRadiomicsAssetDS
+  - imagingRadiomicsCancelCollectionDS
+  - imagingRecoverWorkflowDS
+  - imagingReferenceDS
+  - imagingValidateDS
+  - imagingWorkflowDestroyDS
+  - imagingWorkflowStatusDS
+- title: 'Developer: admission and disclosure'
+  contents:
+  - safe_metadata_count
+  - safe_metadata_distribution
+  - safe_metadata_levels
+  - safe_metadata_string
+- title: Local integration and compatibility methods
+  desc: Exports outside the analyst method allowlist; consult each method contract.
+  contents:
+  - contentHashDS
+  - imagingAliasesDS
+  - imagingAssetDetailDS
+  - imagingDeduplicateDS
+  - imagingGetBackendDS
+  - imagingGetManifestDS
+  - imagingLabelsDS
+  - imagingLineageDS
+  - imagingListDatasetsDS
+  - imagingListGenerationsDS
+  - imagingMasksDS
+  - imagingRadiomicsCollectionStatusDS
+  - imagingRadiomicsPublishCollectionDS
+  - imagingRadiomicsRecoverCollectionDS
+  - imagingRadiomicsScanCollectionDS
+  - imagingRadiomicsSubmitBatchDS
+  - imagingSegmentationValidateMasksDS
+articles:
+- title: DataSHIELD administration
+  contents:
+  - articles/administrator

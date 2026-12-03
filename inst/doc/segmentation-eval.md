@@ -58,11 +58,14 @@ approximate semantics.
 ```r
 metrics <- dsImagingClient::ds.imaging.segmentation.metrics(
   "prediction", "reference",
-  label_map = list(right_lung=list(prediction=1L, reference=1L),
-                   left_lung=list(prediction=2L, reference=2L)),
-  hd95="max_directed", aggregate="complete", datasources=conns)
+  label_map = list(
+    right_lung = list(prediction = 1L, reference = 1L),
+    left_lung = list(prediction = 2L, reference = 2L)
+  ),
+  hd95 = "max_directed", aggregate = "complete", datasources = conns
+)
 metrics$wait()
-metrics$assign("measurements", scans="error")
+metrics$assign("measurements", scans = "error")
 ```
 
 Each named organ produces `dice_ORGAN`, `hd95_mm_ORGAN`, and

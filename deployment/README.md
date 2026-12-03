@@ -1,10 +1,7 @@
 # One source release, optional platform flavours
 
-These are build recipes, not published or certified image tags. No image was built
-in the 0.7.0 development job: this host has no container engine and the CUDA lock
-alone contains over 3 GB of compressed artifacts. Do not infer platform or GPU
-validation from a recipe. The development report records measured R installs and
-existing Python inventory separately.
+These are build recipes, not published or certified image tags. Build and validate the chosen image on its target platform. GPU validation
+requires the actual deployed device and model; recipes alone do not establish it.
 
 These platform images run their installed Python as a host runtime inside the
 platform process boundary. They are distinct from standalone dsHPC runner
@@ -32,8 +29,7 @@ python3 tools/export-release.py \
 ```
 
 The exporter resolves and records the commit IDs immediately; the resulting lock
-contains no branch names. It refuses versions other than 0.7.0. The final job
-report also records the exact commits suitable for an Opal `ref` installation.
+contains no branch names. It refuses versions other than 0.7.0. Use the exact exported commit for an Opal `ref` installation.
 For an Opal installation use that complete server commit as `ref`, choose the
 intended cluster/profile, and publish its approved DataSHIELD methods separately.
 For Armadillo build the selected flavour, record its resulting image digest,

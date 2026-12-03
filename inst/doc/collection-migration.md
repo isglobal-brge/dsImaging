@@ -15,17 +15,20 @@ For scripts:
 settings <- jsonlite::fromJSON("manager-settings.json", simplifyVector = FALSE)
 resource <- dsImaging::imaging_collection_resource(settings,
   identity = Sys.getenv("DSIMAGING_RESOURCE_ACCESS_KEY"),
-  secret = Sys.getenv("DSIMAGING_RESOURCE_SECRET_KEY"))
-opalr::opal.resource_create(opal, project = settings$resource$project,
+  secret = Sys.getenv("DSIMAGING_RESOURCE_SECRET_KEY")
+)
+opalr::opal.resource_create(opal,
+  project = settings$resource$project,
   name = settings$resource$name, url = resource$url,
-  identity = resource$identity, secret = resource$secret)
+  identity = resource$identity, secret = resource$secret
+)
 ```
 
 Leave credentials empty for filesystem or a prepared node IAM chain. The helper
 selects the revision's adjacent `collection.json` from older manager handoffs.
 It also understands native `collection_uri`, `manifest_sha256` and `s3`/`storage`
-settings. Use this conversion instead of executing 0.4.0's printed legacy registry
-commands. Filesystem paths must be readable by the compute account; the Resource
+settings. Current manager 0.4.0 settings already carry the native collection URL;
+the helper also understands earlier settings documents. Filesystem paths must be readable by the compute account; the Resource
 itself supplies the absolute path. A profile may optionally restrict filesystem
 roots with `dsimaging.allowed_roots`.
 

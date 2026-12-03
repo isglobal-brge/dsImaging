@@ -36,26 +36,34 @@ Administrator examples (not DataSHIELD methods):
 ```r
 # Adopt an existing locked runtime without changing it.
 options(dsimaging.analysis.home = "/srv/site-imaging")
-dsImaging::prepare("radiomics-cpu", python = "/srv/runtimes/radiomics/bin/python",
-                   enable = TRUE)
-dsImaging::doctor()                         # R-only status, no execution
+dsImaging::prepare("radiomics-cpu",
+  python = "/srv/runtimes/radiomics/bin/python",
+  enable = TRUE
+)
+dsImaging::doctor() # R-only status, no execution
 dsImaging::doctor("radiomics-cpu", validate = TRUE) # explicit offline smoke
 
 # Or install into a new directory from already prefetched locked artifacts.
-dsImaging::prepare("radiomics-cpu", python = "/usr/bin/python3.11",
-                   library = "/srv/runtimes/radiomics-immutable",
-                   install = TRUE, wheelhouse = "/srv/locked-artifacts",
-                   enable = TRUE)
+dsImaging::prepare("radiomics-cpu",
+  python = "/usr/bin/python3.11",
+  library = "/srv/runtimes/radiomics-immutable",
+  install = TRUE, wheelhouse = "/srv/locked-artifacts",
+  enable = TRUE
+)
 
 # CPU threshold has no Torch or model requirement; it can share the same
 # read-only environment when its locked subset is present.
-dsImaging::prepare("segmentation-cpu", variant = "threshold",
-                   python = "/srv/runtimes/radiomics/bin/python", enable = TRUE)
+dsImaging::prepare("segmentation-cpu",
+  variant = "threshold",
+  python = "/srv/runtimes/radiomics/bin/python", enable = TRUE
+)
 
 # Learned segmentation requires both its exact runtime and a verified bundle.
-dsImaging::prepare("segmentation-gpu", python = "/srv/runtimes/monai-cu124/bin/python",
-                   model = list(provider = "monai", task = "approved_bundle"),
-                   enable = TRUE)
+dsImaging::prepare("segmentation-gpu",
+  python = "/srv/runtimes/monai-cu124/bin/python",
+  model = list(provider = "monai", task = "approved_bundle"),
+  enable = TRUE
+)
 ```
 
 `prepare()` defaults to `install=FALSE` and `enable=FALSE`. Installation requires

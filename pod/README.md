@@ -33,7 +33,7 @@ incorrectly rejected solely because the historical profile was not selected.
 
 ## Fixed acceptance criteria
 
-Predeclared for Claude's next run, unchanged from the first run:
+Set these criteria before execution:
 
 * Each of all 4096 features: `abs(observed-reference) <= 1e-4 + 1e-4*abs(reference)`.
 * Absolute death-risk difference: `<= 1e-5`.
@@ -43,14 +43,11 @@ Do not change tolerances after observing the rerun. No GPU/CPU comparison has
 been used to relax them. The 3 December 2026 local CPU replay passed with maximum
 feature errors of `8.51e-6`, `3.35e-5`, `9.76e-6`, `1.48e-5` for LUNG1-001,
 LUNG1-002, R01-001, R01-002 respectively; maximum risk error was `9.90e-10`.
-The coordinating workspace retains the source experiments and results in
-`design/astra/pai-parity-evidence/local-research-final/`; its report is
-`design/astra/pai-parity.report.md`. These results cover four samples, not the
-full cohorts or clinical validity.
+These results cover four samples, not the full cohorts or clinical validity.
 
 ## Inputs and runtime
 
-Transfer this **fix/pai-parity** checkout and these retained evidence files,
+Transfer this checkout and the following public-sample input files,
 preserving their relative paths and `readiness-index.json`:
 
 * `models/fmcib-model_weights.torch`, `literature-other/fmcib_task3.pkl`;
@@ -68,7 +65,7 @@ CPU threads. The lock pins Torch 2.5.1+cpu, MONAI 1.4.0, ITK 5.4.0 and SimpleITK
 runtime versions, not a reconstruction of every original dependency.
 [Lock](../inst/capabilities/locks/foundation-pai-cpu.json).
 
-## Commands for Claude
+## Run validation
 
 Use a new runtime/output path; preserve the first run. From the transferred
 checkout, substitute the actual absolute pod paths:
@@ -80,11 +77,11 @@ mkdir -p /pod/pai-parity-rerun-logs
 set -o pipefail
 timeout 900 python3 pod/provision_pai.py \
   --destination /pod/pai-runtime-v2 \
-  --evidence /pod/case-studies-evidence \
+  --evidence /pod/pai-public-samples \
   2>&1 | tee /pod/pai-parity-rerun-logs/provision.log
 
 timeout 900 /pod/pai-runtime-v2/venv/bin/python -B pod/run_pai_parity.py \
-  --evidence /pod/case-studies-evidence \
+  --evidence /pod/pai-public-samples \
   --models /pod/pai-runtime-v2/models \
   --output /pod/pai-parity-research-v2 \
   --mode research --threads 4 --retain-patches \
@@ -135,7 +132,7 @@ feature parity despite being excluded from that survival replay.
 These are private administrator-operated public-sample checks. Images, patches,
 feature rows, seeds and predictions are server-side artifacts, never DataSHIELD
 aggregate responses. Production analysts explicitly select
-`profile="pai_ct_research_sitk_v1"` through the exported client function; no
+`profile = "pai_ct_research_sitk_v1"` through the exported client function; no
 paths or runtime controls are exposed. Existing approved aggregate gates and
 site/delegation protections apply. [Capability documentation](../inst/doc/foundation-model.md).
 
@@ -143,7 +140,7 @@ A small NumPy-only reference check remains available:
 
 ```bash
 timeout 120 /path/to/numpy-python -B pod/run_pai_parity.py \
-  --evidence /path/to/case-studies-evidence \
+  --evidence /path/to/pai-public-samples \
   --head-only --output /tmp/pai-head-reference-new
 ```
 

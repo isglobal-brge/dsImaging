@@ -7,15 +7,22 @@ After an ordinary DSI login, run an imaging workflow, then:
 
 ```r
 run$assign("risk", columns = "risk_score")
-dsBaseClient::ds.merge("risk", "clinical", by.x.names = "patient_id",
-  by.y.names = "patient_id", newobj = "analysis", datasources = conns)
+dsBaseClient::ds.merge("risk", "clinical",
+  by.x.names = "patient_id",
+  by.y.names = "patient_id", newobj = "analysis", datasources = conns
+)
 dsBaseClient::ds.glm("analysis$endpoint ~ analysis$risk_score",
-  family = "binomial", datasources = conns)
+  family = "binomial", datasources = conns
+)
 cox <- dsSurvivalClient::ds.coxph.SLMA(
-  "survival::Surv(time, event) ~ risk_score", dataName = "analysis",
-  datasources = conns)
-metafor::rma.uni(yi = vapply(cox, function(x) x$coefficients[1,1], numeric(1)),
-  sei = vapply(cox, function(x) x$coefficients[1,3], numeric(1)), method = "FE")
+  "survival::Surv(time, event) ~ risk_score",
+  dataName = "analysis",
+  datasources = conns
+)
+metafor::rma.uni(
+  yi = vapply(cox, function(x) x$coefficients[1, 1], numeric(1)),
+  sei = vapply(cox, function(x) x$coefficients[1, 3], numeric(1)), method = "FE"
+)
 ```
 
 This is client-side meta-analysis of independent site estimates. It is not a
