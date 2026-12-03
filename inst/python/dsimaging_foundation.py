@@ -10,6 +10,7 @@ Only a fixed 50x50x50 float32 patch and a fresh random token leave preprocessing
 import argparse
 from array import array
 import csv
+import errno
 import hashlib
 import io
 import json
@@ -18,6 +19,7 @@ import os
 from pathlib import Path
 import pickle
 import re
+import shutil
 import struct
 import sys
 import tempfile
@@ -41,6 +43,20 @@ def sha256_file(path):
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             value.update(block)
     return value.hexdigest()
+
+
+def stage_bundle_file(source, destination):
+    """Prefer a zero-copy link, supporting separately mounted worker inputs."""
+    try:
+        os.link(source, destination)
+    except OSError as error:
+        if error.errno != errno.EXDEV:
+            raise
+        # A worker may mount input artifacts and its temporary directory on
+        # different devices. Keep memory bounded; bundle verification below
+        # still checks every staged byte before model deserialisation.
+        with open(source, "rb") as src, open(destination, "xb") as dst:
+            shutil.copyfileobj(src, dst, length=1024 * 1024)
 
 
 def profile_contract(profile):
@@ -358,12 +374,12 @@ def main():
                 manifest = json.loads(Path(manifest_path).read_text())
                 from dsimaging_model_bundles import _manifest
                 _manifest(manifest, "fmcib", "pai-ct-v1")
-                os.link(manifest_path, bundle_dir / "manifest.json")
-                os.link(request["inputs"]["model_registry"]["path"], registry / "pai-ct-v1.json")
+                stage_bundle_file(manifest_path, bundle_dir / "manifest.json")
+                stage_bundle_file(request["inputs"]["model_registry"]["path"], registry / "pai-ct-v1.json")
                 for role in ("encoder", "head"):
                     destination = bundle_dir / manifest["runtime"][role]
                     destination.parent.mkdir(parents=True, exist_ok=True)
-                    os.link(request["inputs"][role]["path"], destination)
+                    stage_bundle_file(request["inputs"][role]["path"], destination)
                 infer(request["inputs"]["patches"]["path"], args.output, profile,
                       root, root / "registry", args.device)
 

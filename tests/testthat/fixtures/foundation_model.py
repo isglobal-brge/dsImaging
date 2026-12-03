@@ -1,11 +1,13 @@
 """Bounded standard-library tests; never installs or loads Torch."""
 import csv
+import errno
 import hashlib
 import json
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 MODULE_ROOT = Path(sys.argv.pop(1))
@@ -80,6 +82,16 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(len(files), 2)
         recipe["files"][0]["sha256"] = "0" * 64
         self.assertRaises(bundles.ModelBundleError, bundles._manifest, recipe, "fmcib", "pai-ct-v1")
+
+    def test_worker_bundle_staging_supports_separate_mounts(self):
+        source = self.root / "staged-checkpoint"
+        source.write_bytes(b"bounded-test-checkpoint")
+        target = self.root / "bundle-checkpoint"
+        with mock.patch.object(fm.os, "link", side_effect=OSError(errno.EXDEV, "different device")):
+            fm.stage_bundle_file(source, target)
+        self.assertEqual(source.read_bytes(), target.read_bytes())
+        with mock.patch.object(fm.os, "link", side_effect=OSError(errno.EACCES, "permission denied")):
+            self.assertRaises(OSError, fm.stage_bundle_file, source, self.root / "forbidden")
 
 
 unittest.main()
