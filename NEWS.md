@@ -1,3 +1,51 @@
+# dsImaging 0.7.0
+
+* Correct all accepted radiomics overrides by compiling one effective settings
+  document, validating with PyRadiomics, snapshotting immutable bytes at submission,
+  verifying SHA-256 during execution, and recording the public settings hash in
+  provenance. Administrator profile changes cannot alter already queued batches.
+* Remove the unsupported voxel profile and voxel parameters. Existing generations
+  lacking an effective snapshot must be drained or explicitly cancelled/resubmitted;
+  their historical results cannot be certified by the new parity tests.
+* Installation validates only. Remove uv/Python/pip/apt downloads, global Rprofile
+  writes and permission changes. Old skip-provision flags are unnecessary.
+* Add explicit administrator prepare()/doctor(), hashed dependency/build locks,
+  deliberate CPU/CUDA Torch variants, model-aware readiness and capability-scoped
+  identity. Existing environments require prepare(..., enable=TRUE); merely
+  installing a package or runner file no longer enables execution.
+* Standalone runner containers may be software-validated but remain disabled
+  (`container_execution_unvalidated`), including prepare(..., enable=TRUE), until
+  the dsHPC adapter has a validated input/profile/staging/model mount contract.
+  Unattested legacy image overrides are rejected and image pulls are disabled.
+  Host Python environments inside Rock/Armadillo platform flavours are unaffected.
+* Move Arrow, aws.s3, dsHPC and processx to Suggests with adapters; remove eager
+  compute registration and Python fingerprints. File/CSV admission, metadata,
+  source/catalog listing and complete image references need none of those extras.
+  CSV mask indexes are now accepted. Optional dependencies must be installed
+  explicitly; avoid dependencies=TRUE when building a minimal R library.
+* Add imagingReferenceDS()/imagingResolveReference() version-1 same-site contract
+  for trusted server packages. References revoke with the source handle and are
+  not recoverable or transferable analyst credentials.
+* Add imagingPlanCheckDS() for per-site readiness and effective scientific hashes.
+  Collection status now finalises valid complete outputs before returning
+  PUBLISHED/is_done=TRUE. Clients relying on ACTIVE as public success should accept
+  PUBLISHED or use dsImagingClient 0.7.0 study/run objects. Old wrappers remain.
+* Scope dsHPC calls behind one internal 0.4 adapter. Scope runtime identity to used
+  capabilities; adding unrelated segmentation no longer changes radiomics reuse.
+* Key S3 staging by admitted content/version, fetch exact object versions, verify
+  temporary files before atomic publication, and refetch corrupt entries once.
+  Existing staging paths are no longer reused; remove old caches only after jobs drain.
+* Supply one-source Rock/Armadillo flavour recipes with immutable release export.
+  No GPU/container certification is implied by these recipes. Foundation-model is
+  reserved and unavailable until its later adapter is installed and validated.
+* Migrate analysts to open -> radiomics plan -> check -> submit -> wait -> assign.
+  Reconnect using run$reference() and fresh Resource authorization. Only the
+  declared label is automatically joined. Cross-workflow per-patient reuse remains
+  intentionally disabled. Refresh platform method allowlists after upgrading.
+* Add an explicit server coverage runner: skipped assertions and warnings fail
+  validation; excluded live-backend jobs must be declared and reported. Client
+  recovery verifies the saved scientific and runtime hashes on its first status.
+
 # dsImaging 0.6.1
 
 * Radiomics feature tables loaded with `imagingLoadAssetDS()` (and the radiomics

@@ -59,26 +59,14 @@ Radiomic features are never treated as original input data for the demo path.
 They are produced from image and mask assets, registered as job results, and then
 published as derived feature-table assets.
 
-## Runtime Contract
+## Runtime Contract (0.7.0)
 
-On package load, `dsImaging` should be self-registering:
-
-1. Register the imaging resource resolver.
-2. Prepare the asset DB path when possible.
-3. Write dsHPC runner YAML files for bundled image-analysis runners.
-4. Register dsHPC publishers for generic imaging assets and radiomics outputs.
-5. Record load-time issues in `imagingCapabilitiesDS()` instead of failing
-   silently.
-
-At install time, `configure` prepares the shared state directory and
-best-effort Python environments for analysis runners. It skips heavy
-provisioning during `R CMD check`, supports
-`DSIMAGING_SKIP_ANALYSIS_PROVISION=1`, and supports
-`DSIMAGING_SKIP_HEAVY_PROVISION=1` when an install should rely on containers or
-an external HPC image for torch-heavy segmenters.
-
-This makes installation plug-and-play in a DataSHIELD/Rock setup: installing and
-loading `dsImaging` is enough to expose domain runners to the shared job runtime.
+Package load registers the Resource resolver and, only if dsHPC is already loaded,
+its in-memory publisher closures. It creates no storage paths or runner files and
+loads no optional compute package. Configure validates bundled manifests only.
+Administrator prepare()/doctor() provision and validate selected locked capabilities;
+submission lazily registers enabled runner definitions. See the current README,
+inst/doc/reference-contract.md and deployment/README.md for the release contract.
 
 ## Compute Model
 
@@ -138,7 +126,7 @@ families under one package namespace:
 | Preprocessing | DICOM-to-NIfTI conversion hooks, resampling, intensity normalization, clamping/windowing, float32 casting; orientation canonicalization, cropping, bias correction, and registration are extension runner targets. |
 | Segmentation | Existing masks, CT threshold, LungMask, TotalSegmentator, nnU-Net, MONAI bundles, multi-label masks, ROI selection, and mask post-processing; external/custom runner registration is handled through dsHPC runner YAML. |
 | Mask/ROI operations | Label selection, binary extraction, union/intersection/difference, connected components, morphology, resampling-to-image; RTSTRUCT conversion follows the exact admitted reference-series contract. |
-| Radiomics | IBSI PyRadiomics profiles, lightweight demo profiles, Aerts signature profile, force-2D, voxel maps, selected features, profile registry, reproducibility metadata. |
+| Radiomics | IBSI PyRadiomics profiles, lightweight demo profiles, Aerts signature profile, force-2D, selected scalar features (voxel maps are unsupported), profile registry, reproducibility metadata. |
 | Derived analytics | Feature tables, embeddings, image-level QC metrics, mask volumes/shape summaries, bounded thumbnails/overlays as server-side derived assets. |
 | Provenance | Content hashes, model/profile signatures, runner/container versions, lineage graph, deduplication, immutable assets and aliases. |
 | DataSHIELD safety | Disclosure-safe counts, no raw sample ids unless explicitly server-side, no client-side image paths, permission-aware assets. |
