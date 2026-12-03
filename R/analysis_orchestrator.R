@@ -647,10 +647,8 @@
   pending_ids <- items$sample_id[items$status == "pending"]
   claimed_ids <- items$sample_id[items$status == "claimed"]
   running_ids <- items$sample_id[items$status == "running"]
-  active_jobs <- tryCatch(
-    dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
-      states = c("PENDING", "RUNNING")),
-    error = function(e) data.frame())
+  active_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
+    states = c("PENDING", "RUNNING", "CLONING"))
   retrying_jobs <- if (nrow(active_jobs) > 0 &&
       "retry_count" %in% names(active_jobs)) {
     sum(active_jobs$state == "PENDING" &
@@ -671,10 +669,8 @@
     pending_ids <- items$sample_id[items$status == "pending"]
     claimed_ids <- items$sample_id[items$status == "claimed"]
     running_ids <- items$sample_id[items$status == "running"]
-    active_jobs <- tryCatch(
-      dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
-        states = c("PENDING", "RUNNING")),
-      error = function(e) data.frame())
+    active_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
+      states = c("PENDING", "RUNNING", "CLONING"))
     retrying_jobs <- if (nrow(active_jobs) > 0 &&
         "retry_count" %in% names(active_jobs)) {
       sum(active_jobs$state == "PENDING" &
@@ -688,9 +684,12 @@
   total_items <- nrow(items)
   expected <- as.integer(gen$expected_n %||% total_items)
 
-  # is_done: all items resolved (completed or failed) AND we have items
-  # Guard against empty items table (generation exists but scan hasn't populated items yet)
-  all_resolved <- not_done == 0L && total_items > 0 && total_items >= expected
+  # Item publication precedes the execution's terminal transition. In another
+  # process the last publisher may still be RUNNING even when every item is
+  # resolved. Neither success nor failure may seal the root in that window.
+  # A failed job query must propagate, never masquerade as an empty queue.
+  all_resolved <- not_done == 0L && total_items > 0 && total_items >= expected &&
+    nrow(active_jobs) == 0L
 
   # Keep exact server-internal accounting for scheduling and complete-roster
   # publication. The registered status boundary strips every counter and id.
@@ -700,6 +699,7 @@
     total = as.integer(expected),
     completed = length(completed_ids),
     failed = length(failed_ids),
+    skipped = sum(items$status == "skipped"),
     pending = length(pending_ids),
     claimed = length(claimed_ids),
     running = length(running_ids),
@@ -890,6 +890,13 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
   if (n_not_done > 0)
     stop(n_not_done, " items still pending/running. Wait for completion.",
          call. = FALSE)
+
+  # Explicit publication uses the same boundary as status-driven finalization.
+  # Refuse before creating an ACTIVE asset if an item publisher is still running.
+  active_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
+    states = c("PENDING", "RUNNING", "CLONING"))
+  if (nrow(active_jobs) > 0L)
+    stop("Collection execution is still active. Wait for completion.", call. = FALSE)
 
   resolved <- .resolve_ds_from_generation(generation_id, dataset_id)
   if (is.null(resolved) || is.null(resolved$manifest)) {
@@ -1157,7 +1164,7 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
   if (nrow(running) == 0) return(0L)
 
   active_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
-    states = c("PENDING", "RUNNING"))
+    states = c("PENDING", "RUNNING", "CLONING"))
   active_sids <- character(0)
   if (nrow(active_jobs) > 0) {
     for (i in seq_len(nrow(active_jobs))) {
@@ -1170,14 +1177,21 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
   orphan <- setdiff(running$sample_id, unique(active_sids))
   if (length(orphan) == 0) return(0L)
 
-  for (sid in orphan) {
-    record_item_status(generation_id, sid, "pending",
-      error = "running item had no active dsHPC job and was requeued")
-  }
+  # A worker can complete an item after our running-item snapshot and before
+  # the job query. Requeue only rows that are still running at the write.
+  db <- .asset_db_connect()
+  on.exit(.asset_db_close(db), add = TRUE)
+  changed <- sum(vapply(orphan, function(sid) DBI::dbExecute(db,
+    "UPDATE asset_items SET status = 'pending', claimed_by = NULL,
+       claimed_at = NULL, artifact_relpath = NULL, checksum = NULL,
+       error = 'running item had no active dsHPC job and was requeued'
+     WHERE generation_id = ? AND sample_id = ? AND status = 'running'",
+    params = list(generation_id, sid)), integer(1)))
+  if (changed == 0L) return(0L)
   update_generation(generation_id, state = "RUNNING",
-    error = paste(length(orphan), "orphan running item(s) requeued"))
+    error = paste(changed, "orphan running item(s) requeued"))
   reconcile_generation_counters(generation_id)
-  length(orphan)
+  changed
 }
 
 #' Per-image artifacts are never shared or deduplicated across workflows.
@@ -1603,7 +1617,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
   if (nrow(pending_items) == 0) return(invisible(NULL))
 
   active_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
-    states = c("PENDING", "RUNNING"))
+    states = c("PENDING", "RUNNING", "CLONING"))
   if (nrow(active_jobs) == 0) return(invisible(NULL))
 
   changed <- FALSE

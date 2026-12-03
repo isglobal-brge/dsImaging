@@ -1,5 +1,9 @@
 # dsImaging 0.7.0: migration by role
 
+* Collection status waits for all dsHPC executions to leave active states before
+  publishing or reporting terminal failure. Concurrent status reads and late
+  submission acknowledgements preserve committed item artifacts. Administrators
+  can update the flavour without changing Resources or disclosure settings.
 * Plan readiness and scientific fingerprints now cover segmentation and frozen
   foundation models. Submissions reject settings changed since preflight; saved
   study runs recover under fresh collection authorization. Derived masks remain

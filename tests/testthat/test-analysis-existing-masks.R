@@ -286,6 +286,8 @@ test_that("collection status works without a client-side dataset id", {
   generation_id <- gen$generation_id
   record_item_status(generation_id, "case001", "completed")
   update_generation(generation_id, state = "RUNNING", completed_n = 1L)
+  testthat::local_mocked_bindings(query_jobs_by_tag = function(...) data.frame(),
+    .package = "dsHPC")
 
   testthat::local_mocked_bindings(
     .sync_generation_jobs = function(generation_id) NULL,
@@ -321,6 +323,8 @@ test_that("internal collection accounting retains exact full-roster counts", {
     record_item_status(generation_id, sid, "completed")
   }
   update_generation(generation_id, state = "RUNNING", completed_n = 6L)
+  testthat::local_mocked_bindings(query_jobs_by_tag = function(...) data.frame(),
+    .package = "dsHPC")
 
   testthat::local_mocked_bindings(
     .sync_generation_jobs = function(generation_id) NULL,

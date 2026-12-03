@@ -836,6 +836,9 @@ record_item_status <- function(generation_id, sample_id, status,
   }
   db <- .asset_db_connect()
   on.exit(.asset_db_close(db))
+  # Both submission ACKs and status synchronization can arrive after a worker
+  # commits its item. A stale active observation must preserve that artifact;
+  # explicit pending transitions still support invalid-artifact recovery.
   DBI::dbExecute(db,
     "INSERT INTO asset_items (generation_id, sample_id, status, job_token,
       artifact_relpath, checksum, error)
@@ -847,7 +850,9 @@ record_item_status <- function(generation_id, sample_id, status,
        job_token = COALESCE(excluded.job_token, asset_items.job_token),
        artifact_relpath = excluded.artifact_relpath,
        checksum = excluded.checksum,
-       error = excluded.error",
+       error = excluded.error
+     WHERE excluded.status != 'running'
+        OR asset_items.status NOT IN ('completed', 'skipped')",
     params = list(generation_id, sample_id, status,
       job_token %||% NA_character_,
       artifact_relpath %||% NA_character_,

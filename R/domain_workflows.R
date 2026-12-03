@@ -592,6 +592,7 @@ imagingCollectionStatusDS <- function(reference_symbol) {
       workflow$generation_id, required = FALSE), required = FALSE)
   failed <- isTRUE(status$is_done) &&
     (as.integer(status$failed %||% 0L) > 0L ||
+     as.integer(status$skipped %||% 0L) > 0L ||
      state %in% c("FAILED", "CANCELLED", "PARTIAL"))
   if (failed) {
     .imaging_tracking_finish_generation(workflow$generation_id,

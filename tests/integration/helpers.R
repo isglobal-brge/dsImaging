@@ -10,7 +10,9 @@ integration_python <- function() {
   file.path(normalizePath(dirname(value), mustWork = TRUE), basename(value))
 }
 
-integration_policy <- function(home, mode, scripts, tamper = FALSE) {
+integration_policy <- function(home, mode, scripts, tamper = FALSE,
+                               registry = file.path(home, "runners")) {
+  dir.create(home, recursive = TRUE, showWarnings = FALSE, mode = "0700")
   python <- integration_python()
   module <- system.file("delegation", package = "dsHPC")
   directory <- file.path(home, "synthetic-identities")
@@ -35,7 +37,7 @@ integration_policy <- function(home, mode, scripts, tamper = FALSE) {
   Sys.chmod(path, "0600")
   submit <- file.path(home, "synthetic-submit")
   args <- c(python, file.path(scripts, "signed_submit.py"), "--module", module,
-    "--policy", path, "--identities", directory, "--registry", file.path(home, "runners"),
+    "--policy", path, "--identities", directory, "--registry", registry,
     if (tamper) "--tamper")
   writeLines(c("#!/bin/sh", "set -eu", paste("exec", paste(shQuote(args), collapse = " "))), submit)
   status <- file.path(home, "synthetic-status")
@@ -75,7 +77,10 @@ integration_site <- function(state, manifest_path, dataset, mode, scripts, tampe
     dshpc.executor_backend = "external", dshpc.max_retries = 0L,
     dshpc.backend_command_timeout_secs = 200,
     installation_test = TRUE),
-    integration_policy(file.path(state, "hpc"), mode, scripts, tamper))
+    # Operator executables and keys live outside the mutable worker home:
+    # dsHPC remediates that home's file modes when a fresh worker loads it.
+    integration_policy(file.path(state, "controller"), mode, scripts, tamper,
+      registry = file.path(state, "hpc/runners")))
   env <- c(DSHPC_HOME = opts$dshpc.home, DSIMAGING_DATA_DIR = opts$dsimaging.data_dir,
     DSIMAGING_ANALYSIS_HOME = opts$dsimaging.analysis.home,
     DSIMAGING_ASSET_DB = opts$dsimaging.asset_db, DSIMAGING_REGISTRY_PATH = registry,
