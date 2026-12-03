@@ -68,25 +68,29 @@ runtime versions, not a reconstruction of every original dependency.
 ## Run validation
 
 Use a new runtime/output path; preserve the first run. From the transferred
-checkout, substitute the actual absolute pod paths:
+checkout, select your input folder and fresh runtime/output folders:
 
 ```bash
 git branch --show-current
 git rev-parse HEAD
-mkdir -p /pod/pai-parity-rerun-logs
+PARITY_INPUTS=/path/to/pai-public-samples
+PARITY_RUNTIME="$PWD/pai-runtime"
+PARITY_OUTPUT="$PWD/pai-results"
+PARITY_LOGS="$PWD/pai-logs"
+mkdir -p "$PARITY_LOGS"
 set -o pipefail
 timeout 900 python3 pod/provision_pai.py \
-  --destination /pod/pai-runtime-v2 \
-  --evidence /pod/pai-public-samples \
-  2>&1 | tee /pod/pai-parity-rerun-logs/provision.log
+  --destination "$PARITY_RUNTIME" \
+  --evidence "$PARITY_INPUTS" \
+  2>&1 | tee "$PARITY_LOGS/provision.log"
 
-timeout 900 /pod/pai-runtime-v2/venv/bin/python -B pod/run_pai_parity.py \
-  --evidence /pod/pai-public-samples \
-  --models /pod/pai-runtime-v2/models \
-  --output /pod/pai-parity-research-v2 \
+timeout 900 "$PARITY_RUNTIME/venv/bin/python" -B pod/run_pai_parity.py \
+  --evidence "$PARITY_INPUTS" \
+  --models "$PARITY_RUNTIME/models" \
+  --output "$PARITY_OUTPUT" \
   --mode research --threads 4 --retain-patches \
   --atol 1e-4 --rtol 1e-4 --risk-atol 1e-5 \
-  2>&1 | tee /pod/pai-parity-rerun-logs/parity.log
+  2>&1 | tee "$PARITY_LOGS/parity.log"
 ```
 
 Allow approximately 2–5 minutes for provisioning and 1–3 minutes for four-case

@@ -45,7 +45,8 @@ voxel_tampered <- function(conns, status) {
     "tampered_roi", datasources=conns); NULL}, error=conditionMessage)
   stopifnot(!is.null(assignment))
   messages <- list(reference=reference, assignment=assignment)
-  stopifnot(!grepl("[.]nii|/workspace/|scan_0|person_0|source_geometry|file_integrity",
-    jsonlite::toJSON(messages, auto_unbox = TRUE)))
+  encoded <- jsonlite::toJSON(messages, auto_unbox = TRUE)
+  stopifnot(!grepl("[.]nii|/[[:alnum:]_.-]+/|scan_0|person_0|source_geometry|file_integrity", encoded),
+    !grepl('"(/|[[:alpha:]]:)', encoded))
   messages
 }

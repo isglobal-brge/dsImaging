@@ -4,7 +4,7 @@
 [dsImaging configure] Preparing state directory: /var/lib/dsimaging
 [dsImaging configure] WARNING: Cannot create /var/lib/dsimaging. Will retry at runtime.
 [dsImaging configure] Checking R dependencies...
-[dsImaging configure] Python: /Users/david/Library/Application Support/uv/python/cpython-3.11.14-macos-aarch64-none/bin/python3.11 (Python 3.11.14)
+[dsImaging configure] Python: <python-environment>/bin/python3.11 (Python 3.11.14)
 [dsImaging configure] WARNING: Cannot create utility venv parent.
 [dsImaging configure] WARNING: Cannot create /var/lib/dsimaging/venvs. Analysis runners can still use containers.
 [dsImaging configure] dsImaging setup complete.

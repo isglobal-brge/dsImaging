@@ -33,7 +33,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--destination", type=Path, required=True)
     parser.add_argument("--evidence", type=Path, required=True,
-                        help="Transferred case-studies-evidence directory, including audited checkpoint/head")
+                        help="Model source directory containing models/fmcib-model_weights.torch and literature-other/fmcib_task3.pkl")
     args = parser.parse_args()
     destination = args.destination.absolute()
     ancestor = destination

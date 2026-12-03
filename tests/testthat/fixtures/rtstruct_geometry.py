@@ -1,5 +1,6 @@
 """Physical-space regressions for RTSTRUCT rasterization (admin dependencies)."""
 import sys
+import os
 from pathlib import Path
 from types import SimpleNamespace as NS
 import unittest
@@ -7,7 +8,8 @@ import unittest
 import numpy as np
 import SimpleITK as sitk
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "inst/python"))
+sys.path.insert(0, os.environ.get("DSIMAGING_TEST_PYTHON_DIR",
+                                str(Path(__file__).resolve().parents[3] / "inst/python")))
 from dsimaging_dicom import rtstruct_mask
 
 

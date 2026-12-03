@@ -1,6 +1,6 @@
 # dsImaging 0.5.0 second admission validation
 
-Task: `DSIMAGING_RAISE2_2026-09-23`. Recorded 2026-09-23.
+Recorded 2026-09-23.
 
 Tested source: `743673eec3254cc152312bf96db08e9843fc41f2` on `feat/admit-rt-wsi-monai`, following
 initial admission source/receipt commit `1693c7da0d559d2adb04d30a97e29ee04981e73e`.
@@ -21,7 +21,7 @@ The sole skip remains the optional live MinIO integration test because
 `DSIMAGING_RUN_MINIO_TESTS=1` was not set. All new SEG, labelled-dose and
 DataSHIELD integration tests ran. `test-cases.csv` gives per-case results;
 `results.csv` gives the package totals and source commit. Captured logs retain
-all substantive output, normalizing line endings and trailing whitespace only.
+all substantive output, normalizing line endings, trailing whitespace and machine-specific path prefixes.
 
 ## Exact commands
 
@@ -33,11 +33,11 @@ git worktree add --detach .validation/admission2/checkout HEAD
 ```
 
 The following foreground script ran in
-`/Users/david/Documents/GitHub/dsimaging-fix/dsImaging/.validation/admission2`:
+`dsImaging/.validation/admission2`:
 
 ```sh
 set -e
-. /Users/david/Documents/GitHub/dsimaging-fix/dsImaging/.validation/env.sh
+. "${DSIMAGING_VALIDATION_ENV:?Set this to your validation env.sh}"
 git -C checkout status --porcelain > logs/status-before.txt
 git -C checkout rev-parse HEAD > logs/commit.txt
 Rscript checkout/inst/validation/v0.5.0/run-suite.R dsImaging "$PWD/checkout" logs/test-cases.csv > logs/test-suite.txt 2>&1
@@ -90,3 +90,6 @@ with the same patient admission and downstream controls as radiomics.
 No live MinIO/remote HPC deployment, real patient data, clinical accuracy study,
 real MONAI model weights, historical demonstration or thesis edit was performed.
 No tag or push was made. Initial admission limits unrelated to these routes remain.
+
+Portability note: recorded personal path prefixes are replaced by repository-relative
+paths or `<python-environment>`; historical results and source identities are unchanged.

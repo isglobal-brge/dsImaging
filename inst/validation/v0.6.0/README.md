@@ -1,6 +1,6 @@
 # dsImaging 0.6.0 model bundle validation
 
-Task: `DSIMAGING_MODELS_2026-09-23`. Recorded 2026-09-23.
+Recorded 2026-09-23.
 
 Tested source: `39abd6d759aa68da75deecfb3f74750e19a5af8c` on `feat/model-bundles`,
 descended from v0.5.0 (`538d6ef`). The complete suite, source-package build and
@@ -37,7 +37,7 @@ installed-package suite reported 1540 passes, 0 failures, 0 warnings and
   `.bin` checkpoints fail before provider wrappers and through serialization
   aliases. This supplemental interpreter differs from the main suite Python.
 
-Text log copies normalize line endings and trailing whitespace only. Earlier
+Text log copies normalize line endings, trailing whitespace and machine-specific path prefixes. Earlier
 release receipts remain unchanged. Development runs before the final fixes
 are retained only in the ignored `.validation` directory and are not counted.
 
@@ -47,7 +47,7 @@ From `dsImaging/.validation/models`, after creating the detached checkout:
 
 ```sh
 set -e
-. /Users/david/Documents/GitHub/dsimaging-fix/dsImaging/.validation/env.sh
+. "${DSIMAGING_VALIDATION_ENV:?Set this to your validation env.sh}"
 git -C checkout status --porcelain > logs/status-before.txt
 git -C checkout rev-parse HEAD > logs/commit.txt
 Rscript checkout/inst/validation/v0.5.0/run-suite.R dsImaging "$PWD/checkout" logs/test-cases.csv > logs/test-suite.txt 2>&1
@@ -82,3 +82,6 @@ execution, upstream checkpoint compatibility or clinical accuracy. MONAI
 configuration and serialized models remain administrator-trusted material;
 Python offline guards are not a sandbox against malicious native code.
 Read-only deployment and controlled administrator updates remain required.
+
+Portability note: recorded personal path prefixes are replaced by repository-relative
+paths or `<python-environment>`; historical results and source identities are unchanged.

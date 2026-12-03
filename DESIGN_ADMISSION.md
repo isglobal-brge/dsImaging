@@ -103,7 +103,7 @@ or unclosed limitations. No tags or pushes are part of this change.
 
 ## Additional admission: SEG voxels and declared dose ROIs
 
-Decision: 2026-09-23, `DSIMAGING_RAISE2_2026-09-23`, still version 0.5.0.
+Decision: 2026-09-23, second admission review, still version 0.5.0.
 This section supersedes the initial SEG refusal and restriction to two dose
 ROI groups above. The complete sealed patient roster, source integrity,
 publication and DataSHIELD trust boundaries remain mandatory.

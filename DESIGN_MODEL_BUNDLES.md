@@ -1,6 +1,6 @@
 # Administrator-registered model bundles
 
-Release: 0.6.0. Task: `DSIMAGING_MODELS_2026-09-23`.
+Release: 0.6.0.
 
 ## Contract
 

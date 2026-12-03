@@ -1,5 +1,6 @@
 """Independent numerical and adverse-geometry checks for administrator controls."""
 import importlib.util
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -12,7 +13,8 @@ from pydicom.uid import ExplicitVRLittleEndian, CTImageStorage, SegmentationStor
 import SimpleITK as sitk
 
 ROOT = Path(__file__).resolve().parents[3]
-SPEC = importlib.util.spec_from_file_location("controls", ROOT / "inst/admin/segmentation-eval/technical_controls.py")
+SPEC = importlib.util.spec_from_file_location("controls", os.environ.get("DSIMAGING_TEST_CONTROLS",
+    str(ROOT / "inst/admin/segmentation-eval/technical_controls.py")))
 C = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(C)
 

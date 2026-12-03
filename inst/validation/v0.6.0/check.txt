@@ -1,4 +1,4 @@
-* using log directory ‘/Users/david/Documents/GitHub/dsimaging-fix/dsImaging/.validation/models/dsImaging.Rcheck’
+* using log directory ‘dsImaging/.validation/models/dsImaging.Rcheck’
 * using R version 4.5.2 (2025-10-31)
 * using platform: aarch64-apple-darwin20
 * R was compiled by

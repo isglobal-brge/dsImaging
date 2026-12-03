@@ -1,6 +1,6 @@
 # dsImaging 0.5.0 admission validation receipt
 
-Task: `DSIMAGING_RAISE_2026-09-23`. Recorded 2026-09-23.
+Recorded 2026-09-23.
 
 The tested source commit is `fe8a6eeea381fa17bdda3bb51cf6eaec10ef2f49` on `feat/admit-rt-wsi-monai`,
 branched from `v0.4.0`. Tests, source-package build and package check ran from
@@ -18,7 +18,7 @@ The complete local suite contains 265 test cases and passed
 0 errors, 0 warnings and 0 notes. Its installed-package test run independently
 reported 1308 passes and 1 skip(s).
 Repeated test runs are not added together when reporting totals.
-Captured text records normalize line endings and trailing whitespace only.
+Captured text records normalize line endings, trailing whitespace and machine-specific path prefixes.
 
 - `results.csv`: combined server/client validation summary with exact source commits.
 - `test-cases.csv`: this package's per-case testthat results and timing.
@@ -35,7 +35,7 @@ The client has no skips.
 
 ## Commands and environment
 
-The commands below were executed in `/Users/david/Documents/GitHub/dsimaging-fix/dsImaging`
+The commands below were executed in `dsImaging`
 with shell failure propagation enabled. Server and client validation ran in
 parallel, each command remaining in the foreground of its shell.
 
@@ -91,7 +91,7 @@ no push was performed.
 
 ## Second admission receipt: SEG and labelled dose ROIs
 
-Task `DSIMAGING_RAISE2_2026-09-23`, recorded 2026-09-23. The new
+The second admission validation, recorded 2026-09-23. The new
 [admission2 receipt](admission2/README.md) preserves the initial results above
 and records source `743673eec3254cc152312bf96db08e9843fc41f2` on the same branch at version 0.5.0.
 Its complete clean-checkout suite passed 1465 expectations in 275 cases,
@@ -102,3 +102,6 @@ The new receipt supersedes the earlier SEG and arbitrary multi-label dose
 limitations only for the exact binary-SEG and declared-public-ROI contracts.
 Earlier evidence files are unchanged; `admission2/` contains the new logs,
 per-case results, environment, commands and source-commit records.
+
+Portability note: recorded personal path prefixes are replaced by repository-relative
+paths or `<python-environment>`; historical results and source identities are unchanged.

@@ -53,7 +53,8 @@ tryCatch({
   for (site in names(summaries)) stopifnot(isTRUE(all.equal(
     summaries[[site]], private_means[[site]], tolerance = 1e-10)))
   encoded <- jsonlite::toJSON(list(public = public, summaries = summaries), auto_unbox = TRUE)
-  stopifnot(!grepl("[.]nii|/workspace/|scan_0|person_0|source_geometry|file_integrity|roi_voxels|path_or_root", encoded))
+  stopifnot(!grepl("[.]nii|/[[:alnum:]_.-]+/|scan_0|person_0|source_geometry|file_integrity|roi_voxels|path_or_root", encoded),
+    !grepl('"(/|[[:alpha:]]:)', encoded))
   reference <- submitted$run$reference()
   submitted$study$close()
   for (connection in conns) DSI::dsDisconnect(connection)
