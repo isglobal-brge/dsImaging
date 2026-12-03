@@ -196,6 +196,10 @@ test_that("mask indexes use their explicit sample mapping, not filenames", {
 
 test_that("collection workflows reject an incomplete existing-mask index", {
   skip_if_not_installed("arrow")
+  # This fixture exercises complete-mask admission. Runtime absence has its own
+  # fail-closed tests; it must not prevent this integrity check being reached.
+  testthat::local_mocked_bindings(.imaging_require_capability = function(...) TRUE,
+    .package = "dsImaging")
   root <- withr::local_tempdir()
   ids <- c("S1", "S2", "S3")
   collection <- write_test_imaging_collection(
