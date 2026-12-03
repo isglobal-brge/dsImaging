@@ -24,9 +24,10 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-PROVIDERS = ("lungmask", "totalsegmentator", "nnunetv2", "monai")
+PROVIDERS = ("lungmask", "totalsegmentator", "nnunetv2", "monai", "fmcib")
 DISTRIBUTIONS = {name: name for name in PROVIDERS}
 DISTRIBUTIONS["totalsegmentator"] = "TotalSegmentator"
+DISTRIBUTIONS["fmcib"] = "monai"
 
 # Audited against upstream v2.4.0 python_api.py, libs.py and nnunet.py:
 # https://github.com/wasserth/TotalSegmentator/tree/v2.4.0/totalsegmentator
@@ -186,7 +187,24 @@ def _closure(manifest, files):
     """Check provider-required files independently of the recipe's file inventory."""
     provider, task, runtime = manifest["provider"], manifest["task"], manifest["runtime"]
     required = []
-    if provider == "lungmask":
+    if provider == "fmcib":
+        if task != "pai-ct-v1" or manifest["upstream_version"] != "0.0.1a21":
+            raise ModelBundleError("Unaudited foundation model version/task")
+        expected = {
+            "encoder": (738451713, "8cc92ec452d1099a6de6bbfdb9e124c79d750e513a86ce6be6d91d187aca4bc2"),
+            "head": (81638, "cc9302aee752c2ebe8289e1456da49dc258fb26ef8d2ec2645b05889f29e4da9")}
+        for role, (size, digest) in expected.items():
+            name = _relative(runtime.get(role))
+            required.append(name)
+            if name not in files or (files[name]["size"], files[name]["sha256"]) != (size, digest):
+                raise ModelBundleError("Foundation model bytes differ from the audited published artifacts")
+            if not files[name].get("source_url") or not files[name].get("licence"):
+                raise ModelBundleError("Foundation artifacts need individual source and licence metadata")
+        if runtime.get("feature_count") != 4096 or runtime.get("survival_class") != 1:
+            raise ModelBundleError("Foundation head feature order/class contract is invalid")
+        if runtime.get("monai_version") != "1.4.0":
+            raise ModelBundleError("Foundation runtime must match the pinned MONAI adapter")
+    elif provider == "lungmask":
         if task not in ("R231", "LTRCLobes", "LTRCLobes_R231", "R231CovidWeb"):
             raise ModelBundleError("Unsupported LungMask bundle task")
         required.append(_relative(runtime.get("model_path")))
@@ -292,7 +310,8 @@ def verify_bundle(provider, task, root=None, registry=None, check_version=False)
             version = importlib.metadata.version(DISTRIBUTIONS[provider])
         except importlib.metadata.PackageNotFoundError as exc:
             raise ModelBundleError("Model provider runtime is not installed") from exc
-        if version != manifest["upstream_version"]:
+        expected_version = manifest["runtime"].get("monai_version") if provider == "fmcib" else manifest["upstream_version"]
+        if version != expected_version:
             raise ModelBundleError("Model provider version does not match the registered bundle")
     return {"name": entry.get("name", task), "provider": provider, "task": task,
             "path": str(path), "manifest_sha256": digest, "manifest": manifest,

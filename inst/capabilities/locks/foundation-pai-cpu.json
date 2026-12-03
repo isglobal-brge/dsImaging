@@ -1,0 +1,370 @@
+{
+  "schema_version": 1,
+  "python": "3.11",
+  "platform": "linux-x86_64",
+  "packages": [
+    {
+      "name": "filelock",
+      "version": "3.16.1",
+      "artifacts": [
+        {
+          "filename": "filelock-3.16.1-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/b9/f8/feced7779d755758a52d1f6635d990b8d98dc0a29fa568bbe0625f18fdf3/filelock-3.16.1-py3-none-any.whl",
+          "sha256": "2082e5703d51fbf98ea75855d9d5527e33d8ff23099bec374a134febee6946b0",
+          "size": 16163,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "fsspec",
+      "version": "2024.10.0",
+      "artifacts": [
+        {
+          "filename": "fsspec-2024.10.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/c6/b2/454d6e7f0158951d8a78c2e1eb4f69ae81beb8dca5fee9809c6c99e9d0d0/fsspec-2024.10.0-py3-none-any.whl",
+          "sha256": "03b9a6785766a4de40368b88906366755e2819e758b83705c88cd7cb5fe81871",
+          "size": 179641,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "importlib-resources",
+      "version": "7.1.0",
+      "artifacts": [
+        {
+          "filename": "importlib_resources-7.1.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/8a/db/55a262f3606bebcae07cc14095338471ad7c0bbcaa37707e6f0ee49725b7/importlib_resources-7.1.0-py3-none-any.whl",
+          "sha256": "1bd7b48b4088eddb2cd16382150bb515af0bd2c70128194392725f82ad2c96a1",
+          "size": 37232,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "itk",
+      "version": "5.4.0",
+      "artifacts": [
+        {
+          "filename": "itk-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/b7/43/372e2bf8e8e6533b33541418be63aac4599ef5e3910aa031866a55c505f6/itk-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "sha256": "c46e28df48e553557f2b2d810709c106480c41955453bc507b7d0e1119256c07",
+          "size": 17016,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/7e/14/577a2a26c81ab6e2db821d7a5da3c6ff8dbf27ab3d8ebe74a3d4f203ab38/itk-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "sha256": "0f0dcce9df862831e705eebf0ffa95de554b17027f69d67b31b30dcb8d838019",
+          "size": 17017,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "itk-core",
+      "version": "5.4.0",
+      "artifacts": [
+        {
+          "filename": "itk_core-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/db/d7/e3bf492909baa0bc49df791008e3dbb3ba5f71defffc77f5f3a5a5ac72a5/itk_core-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "d2805461035153b7a3dd404d8412b33c4c295a5b77dbe995f5bb86bc77a11739",
+          "size": 83079081,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_core-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/6c/b2/1c9c7df378fede557ee3041ec0178c94a2d4fce65f107133ac476d99d4e8/itk_core-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "sha256": "0025f28fc3f4427d4f094e03ca335aecb257fc1846e1b1f7bc6e3755d5d117b1",
+          "size": 81491051,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_core-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/f3/8a/6388ca285140894109b17f8ae912ce7d13f69c8216af0b5c0e45adca6676/itk_core-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "sha256": "8ca83de9c269e6b20648f2391aa2bf96903b8ed645c3d8cd40d90b939dda439e",
+          "size": 80969502,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "itk-filtering",
+      "version": "5.4.0",
+      "artifacts": [
+        {
+          "filename": "itk_filtering-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/05/cc/0f448165ea42159704467088a0e58ea10c50a511262c74a06de08fb805ab/itk_filtering-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "7b7274a15a692d5957ae1412aa54f42567308ff1c0bc288385a65de30f14c784",
+          "size": 69441083,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_filtering-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/ee/bf/5dbe9373c358bf715b1c1817196c93a89941ac4a45dac9c5537b84fdef92/itk_filtering-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "sha256": "746d4b5acbdbe7fbfee5bb46a6bf99a15bd3601282709f0e117aa31fc3c78b2b",
+          "size": 67853788,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_filtering-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/bb/23/06d0a850a7e525ede537e3e37fd8efd7f5858e261d6170d6f0697cb663dd/itk_filtering-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "sha256": "86026c853f1fd0b13e282f952cff7455df0ac131cc608df8669ce335633eef0a",
+          "size": 67818201,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "itk-io",
+      "version": "5.4.0",
+      "artifacts": [
+        {
+          "filename": "itk_io-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/56/fc/ad08560922ee9da4e41bc2781e4a7d65920f9603886b76fc3fcd5414949a/itk_io-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "593baf2403409bf19e9a29ac270d4d7efd2272c16006f686ab22bc82a74d2807",
+          "size": 27675237,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_io-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/86/4c/28a523b417e1b3e9e9731e4e856551f3dafe24cd5c06a694b806b6e91781/itk_io-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "sha256": "cc2f15207ebdf564f65ef0ba6b6896a0617b345a03f83966fc71975ea0a0319a",
+          "size": 26088322,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_io-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/11/61/cfd1cc04d2cd6c603c0abcd1f4bc0d65bff6ee9b84ebcbd828277b807887/itk_io-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "sha256": "393d711f9edb248aed402e7fc9613045536dbd6b45fc8db638a28d0a409fe974",
+          "size": 28004800,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "itk-numerics",
+      "version": "5.4.0",
+      "artifacts": [
+        {
+          "filename": "itk_numerics-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/5a/0d/a2c01abe9c6c499f276bb3c5fdcc988ce298f3c74d90efcf8d30480e34be/itk_numerics-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "d956851df9de82676635265f56cdb4fdd5354f4bc068431ec5f9df724197c410",
+          "size": 58125698,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_numerics-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/9a/bc/4c127060914397e5ba93a26667b01ee56b4f60db4edee35d999f140ec32e/itk_numerics-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "sha256": "56b53dc4d99eace4114df24293310a9a0f94b42e8cc7c85d4a90d438d9ec0aca",
+          "size": 56566676,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_numerics-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/8a/0b/46eaffa04ac7a15d2bea1f40e179df6152c00bf709f8d08b81c5514a9e12/itk_numerics-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "sha256": "e2dcda0a07ccb6b9b518d3cc4413387a44c30a313c22e15bf818af06c7da8bfd",
+          "size": 57181006,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "itk-registration",
+      "version": "5.4.0",
+      "artifacts": [
+        {
+          "filename": "itk_registration-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/dd/bb/4c080ba85c193c3a9412d71a87df29c00eb85e03ed666f82862b559475ae/itk_registration-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "7504b06b05878c69a9ca17bf8b053798f7a1c5fa70452d4070d5b383374c465b",
+          "size": 28994660,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_registration-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/3e/42/ad622d89517fac63dbf7de275a217b2fb8c685cd176e416a0fb49fce569e/itk_registration-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "sha256": "fb735e7373b39827b02fccf4bd2ace14b17a17853c349c20b46827860d51b430",
+          "size": 27434290,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_registration-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/dc/58/ec1bf790ed9657fd8a651189d40eedd765bf1cd75355ffa3f8f9bd67f4df/itk_registration-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "sha256": "3f41cff2136f69ae5c2ce6166191dff86e4722097411aaaba07a74884d36ff73",
+          "size": 28535321,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "itk-segmentation",
+      "version": "5.4.0",
+      "artifacts": [
+        {
+          "filename": "itk_segmentation-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/d7/cf/386ca7e914ec240ce801e03e5ebd0990f739e198238fcfae798bae72b008/itk_segmentation-5.4.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "643a3d032e02f7cf426b2a9b462fa8d60f0a52e0ab6b064bef2870917a91cb28",
+          "size": 16380215,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_segmentation-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/ff/11/72bcfa9729f882a1291aa886d614b5ed12ae6c75cd8313539ea86c383d62/itk_segmentation-5.4.0-cp311-abi3-manylinux_2_17_x86_64.whl",
+          "sha256": "728282cf1e05f535679b113cc5901e26c75a3ac9fba380de63cb55ea6df45f4b",
+          "size": 14832587,
+          "packagetype": "bdist_wheel"
+        },
+        {
+          "filename": "itk_segmentation-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/1a/e5/94a596fba3dbecdea33059b455294fbfea91fcfc0d6cfd92372e10a6da93/itk_segmentation-5.4.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "sha256": "ff2ca7cdf42c8c32b20e1ecf7ee0a0be68e885ce673c565e72a4876b28d2e2f3",
+          "size": 15893362,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "jinja2",
+      "version": "3.1.4",
+      "artifacts": [
+        {
+          "filename": "jinja2-3.1.4-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/31/80/3a54838c3fb461f6fec263ebf3a3a41771bd05190238de3486aae8540c36/jinja2-3.1.4-py3-none-any.whl",
+          "sha256": "bc5dd2abb727a5319567b7a813e6a2e7318c39f4f487cfe6c89c6f9c7d25197d",
+          "size": 133271,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "markupsafe",
+      "version": "3.0.4",
+      "artifacts": [
+        {
+          "filename": "markupsafe-3.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/81/a5/a513b76c139a3915b43404324e55c0b7979ae4f0d39eb6f075b0282e90a8/markupsafe-3.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "sha256": "6da83a088f8ef93b2d483a8232a4dbf4d69d3d8496b568a03c56becac43e1808",
+          "size": 22961,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "monai",
+      "version": "1.4.0",
+      "artifacts": [
+        {
+          "filename": "monai-1.4.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/79/86/8bf48a306e3ad9de54a9c2e08c99eb52d528455ed9a757403bcd54d714f9/monai-1.4.0-py3-none-any.whl",
+          "sha256": "a715ca9ff8a068e36efdd147420f0ff02ead744909e7ea0998f31129c4997c9b",
+          "size": 1511882,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "mpmath",
+      "version": "1.3.0",
+      "artifacts": [
+        {
+          "filename": "mpmath-1.3.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl",
+          "sha256": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+          "size": 536198,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "networkx",
+      "version": "3.4.2",
+      "artifacts": [
+        {
+          "filename": "networkx-3.4.2-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/b9/54/dd730b32ea14ea797530a4479b2ed46a6fb250f682a9cfb997e968bf0261/networkx-3.4.2-py3-none-any.whl",
+          "sha256": "df5d4365b724cf81b8c6a7312509d0c22386097011ad1abe274afd5e9d3bbc5f",
+          "size": 1723263,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "nibabel",
+      "version": "5.3.2",
+      "artifacts": [
+        {
+          "filename": "nibabel-5.3.2-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/43/b2/dc384197be44e2a640bb43311850e23c2c30f3b82ce7c8cdabbf0e53045e/nibabel-5.3.2-py3-none-any.whl",
+          "sha256": "52970a5a8a53b1b55249cba4d9bcfaa8cc57e3e5af35a29d7352237e8680a6f8",
+          "size": 3293839,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "numpy",
+      "version": "1.26.4",
+      "artifacts": [
+        {
+          "filename": "numpy-1.26.4-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/3a/d0/edc009c27b406c4f9cbc79274d6e46d634d139075492ad055e3d68445925/numpy-1.26.4-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "666dbfb6ec68962c033a450943ded891bed2d54e6755e35e5835d63f4f6931d5",
+          "size": 18252005,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "packaging",
+      "version": "26.4",
+      "artifacts": [
+        {
+          "filename": "packaging-26.4-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl",
+          "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+          "size": 140049,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "sympy",
+      "version": "1.13.1",
+      "artifacts": [
+        {
+          "filename": "sympy-1.13.1-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/b2/fe/81695a1aa331a842b582453b605175f419fe8540355886031328089d840a/sympy-1.13.1-py3-none-any.whl",
+          "sha256": "db36cdc64bf61b9b24578b6f7bab1ecdd2452cf008f34faa33776680c26d66f8",
+          "size": 6189177,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "torch",
+      "version": "2.5.1+cpu",
+      "artifacts": [
+        {
+          "filename": "torch-2.5.1+cpu-cp311-cp311-linux_x86_64.whl",
+          "url": "https://download-r2.pytorch.org/whl/cpu/torch-2.5.1%2Bcpu-cp311-cp311-linux_x86_64.whl",
+          "sha256": "07d7c9e069123d5af08b0cf0013d74f680b2d8be7d9e2cf561a52c90c55d9409",
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "artifacts": [
+        {
+          "filename": "typing_extensions-4.16.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+          "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+          "size": 45571,
+          "packagetype": "bdist_wheel"
+        }
+      ]
+    }
+  ]
+}

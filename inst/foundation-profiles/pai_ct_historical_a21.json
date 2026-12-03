@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "profile": "pai_ct_historical_a21",
+  "patch_shape": [
+    1,
+    50,
+    50,
+    50
+  ],
+  "feature_order": "feature_0001..feature_4096",
+  "seed": "LPS millimetres",
+  "historical_package": "0.0.1a21",
+  "current_commit": "1f1c0c8725c110c9c70cb466467a55e3160760c9",
+  "historical_order": [
+    "ITKReader",
+    "channel_first",
+    "spacing_1mm_bilinear_align_corners_diagonal_border",
+    "clip_-1024_3072_scale_0_1",
+    "orientation_LPS",
+    "seed_crop_50_truncate_toward_zero",
+    "transpose_0_3_2_1",
+    "symmetric_zero_pad_50"
+  ],
+  "current_order": [
+    "ITKReader",
+    "channel_first",
+    "normalize_(HU+1024)/3072_unclipped",
+    "spacing_1mm_linear_align_corners_diagonal_zeros",
+    "orientation_LPS",
+    "seed_crop_50_truncate_toward_zero",
+    "transpose_0_3_2_1",
+    "symmetric_zero_pad_50"
+  ],
+  "synthetic_only": false,
+  "risk": "1 - Pr(class 1: survival)",
+  "risk_threshold": 0.460321433153684,
+  "preprocessing_sha256": "7a494730e1dc7263efb34d7e0bab53fc283dad8790f888a36e1ea53dc2ee54d1",
+  "model_content_sha256": "ee9abc6382afeaa1b47e8b73851a1b4d18f7e263f76060bf45e27dd2d98a4cf5"
+}

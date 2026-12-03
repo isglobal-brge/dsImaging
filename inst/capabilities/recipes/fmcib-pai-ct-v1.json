@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "provider": "fmcib",
+  "task": "pai-ct-v1",
+  "upstream_version": "0.0.1a21",
+  "licence": "Artifact-specific: encoder CC-BY-4.0; head terms unspecified, administrator must establish permitted use",
+  "source_url": "https://doi.org/10.5281/zenodo.10528450",
+  "runtime": {
+    "encoder": "model_weights.torch",
+    "head": "task3.pkl",
+    "monai_version": "1.4.0",
+    "feature_count": 4096,
+    "survival_class": 1
+  },
+  "files": [
+    {
+      "path": "model_weights.torch",
+      "size": 738451713,
+      "sha256": "8cc92ec452d1099a6de6bbfdb9e124c79d750e513a86ce6be6d91d187aca4bc2",
+      "url": "https://zenodo.org/api/records/10528450/files/model_weights.torch/content",
+      "source_url": "https://doi.org/10.5281/zenodo.10528450",
+      "licence": "CC-BY-4.0"
+    },
+    {
+      "path": "task3.pkl",
+      "size": 81638,
+      "sha256": "cc9302aee752c2ebe8289e1456da49dc258fb26ef8d2ec2645b05889f29e4da9",
+      "url": "https://www.dropbox.com/s/77zg2av5c6edjfu/task3.pkl?dl=1",
+      "source_url": "https://github.com/AIM-Harvard/foundation-cancer-image-biomarker/blob/1f1c0c8725c110c9c70cb466467a55e3160760c9/fmcib/models/__init__.py",
+      "licence": "No separate head licence published; no redistribution permission inferred"
+    }
+  ]
+}

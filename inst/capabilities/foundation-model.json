@@ -11,8 +11,54 @@
   "model_recipe_contract": "dsImaging-model-bundle-1",
   "container_policy": "Administrator supplied image@sha256 digest; no implicit pull; same offline smoke test required.",
   "id": "foundation-model",
-  "reserved": true,
-  "default_variant": null,
-  "variants": [],
-  "model_recipes": null
+  "reserved": false,
+  "default_variant": "pai-cpu",
+  "variants": [
+    {
+      "id": "pai-cpu",
+      "lock": "locks/foundation-pai-cpu.txt",
+      "inventory": "locks/foundation-pai-cpu.json",
+      "runners": [
+        "foundation_model"
+      ],
+      "scripts": [
+        "dsimaging_foundation.py",
+        "dsimaging_foundation_seed.py",
+        "dsimaging_model_bundles.py",
+        "sitecustomize.py"
+      ],
+      "smoke": "foundation-pai-v1",
+      "torch_variant": "cpu",
+      "requires_model": true,
+      "resources": {
+        "cpu_slots": 2,
+        "memory_mb": 8192,
+        "gpus": 0
+      }
+    },
+    {
+      "id": "synthetic",
+      "lock": "locks/foundation-synthetic.txt",
+      "inventory": "locks/foundation-synthetic.json",
+      "runners": [
+        "foundation_model"
+      ],
+      "scripts": [
+        "dsimaging_foundation.py",
+        "dsimaging_foundation_seed.py",
+        "dsimaging_model_bundles.py",
+        "sitecustomize.py"
+      ],
+      "smoke": "foundation-synthetic-v1",
+      "torch_variant": null,
+      "requires_model": false,
+      "resources": {
+        "cpu_slots": 1,
+        "memory_mb": 256,
+        "gpus": 0
+      }
+    }
+  ],
+  "model_recipes": "model-recipe.schema.json",
+  "parity_gate": "Historical transform recipe is frozen; real feature/prediction parity requires pod/run_pai_parity.py. Synthetic tests establish no clinical or inference parity."
 }

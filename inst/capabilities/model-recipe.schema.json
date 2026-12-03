@@ -21,6 +21,7 @@
     "provider": {
       "enum": [
         "monai",
+        "fmcib",
         "lungmask",
         "nnunetv2",
         "totalsegmentator"

@@ -323,9 +323,14 @@ prepare <- function(capability, python = NULL, library = NULL, install = FALSE,
   }
   probe <- .imaging_validate_capability(config, python, container, container_runtime)
   model_receipt <- if (isTRUE(probe$validated)) .imaging_prepare_model(model, provision_model) else NULL
-  if (!is.null(model_receipt) && (!isTRUE(config$variant$requires_model) ||
-      !identical(model_receipt$provider, "monai") ||
-      !identical(model_receipt$upstream_version, probe$identity$packages$monai$version)))
+  model_matches <- if (identical(capability, "foundation-model")) {
+    identical(model_receipt$provider, "fmcib") &&
+      identical(model_receipt$task, "pai-ct-v1") &&
+      identical(model_receipt$upstream_version, "0.0.1a21") &&
+      identical(probe$identity$packages$monai$version, "1.4.0")
+  } else identical(model_receipt$provider, "monai") &&
+    identical(model_receipt$upstream_version, probe$identity$packages$monai$version)
+  if (!is.null(model_receipt) && (!isTRUE(config$variant$requires_model) || !model_matches))
     stop("Model provider/version does not match the capability lock.", call. = FALSE)
   receipt <- c(list(schema_version = 1L, capability = capability,
     variant = config$variant$id, manifest_sha256 = config$sha256,

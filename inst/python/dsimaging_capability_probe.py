@@ -25,6 +25,27 @@ def digest_file(path):
 
 
 def smoke(kind, torch_variant):
+    if kind == "foundation-synthetic-v1":
+        from array import array
+        from dsimaging_foundation import synthetic_network
+        values = array("f", [0.6]) * (50 ** 3)
+        if sys.byteorder != "little":
+            values.byteswap()
+        features, score = synthetic_network(values.tobytes())
+        assert len(features) == 4096 and 0 < score < 1
+        return
+    if kind == "foundation-pai-v1":
+        import torch
+        import itk
+        import monai
+        import nibabel
+        from monai.networks.nets import resnet50
+        from dsimaging_foundation import profile_sha256, HISTORICAL
+        assert torch.version.cuda is None, "The prepared foundation CPU lock requires CPU Torch"
+        assert len(profile_sha256(HISTORICAL)) == 64
+        # Architecture and preprocessing imports are checked without allocating
+        # the 738MB encoder or claiming a real-weight numerical parity result.
+        return
     import numpy as np
     import SimpleITK as sitk
     import pandas as pd
@@ -122,6 +143,9 @@ def probe(request):
         packages[expected["name"]] = dict(version=distribution.version,
             content_sha256=hashlib.sha256(json.dumps(entries, separators=(",", ":")).encode()).hexdigest())
     python = str(Path(sys.executable).absolute())
+    if not files:
+        info = Path(python).stat()
+        files.append(dict(path=python, size=info.st_size, mtime=info.st_mtime))
     identity = dict(python_version=platform.python_version(), python_sha256=digest_file(python), packages=packages)
     result = dict(installed=True, validated=False, python=python, identity=identity,
                   markers=markers, files=files, validation_identity=request["smoke"])
