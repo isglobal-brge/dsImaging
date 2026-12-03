@@ -23,6 +23,15 @@ imagingProcessRadiomicsCollectionDS <- function(request_encoded) {
          mask_asset = req$mask_asset %||% "masks"))
   profile <- .imaging_profile_spec(req$profile %||%
     list(name = "ibsi_ct_3d_v1", bin_width = 25))
+  # Derived masks already have a complete sealed roster. Use the existing
+  # asset workflow for those aliases, retaining the study plan contract.
+  if (identical(segmenter$provider, "existing_mask_asset") &&
+      is.null(context$authorized$manifest$assets[[segmenter$mask_asset]])) {
+    return(.imaging_process_radiomics_asset(list(handle = req$handle,
+      dataset_id = dataset_id, image_asset = "images", mask_asset = segmenter$mask_asset,
+      profile = profile, name = req$name,
+      expected_effective_settings_fingerprint = req$expected_effective_settings_fingerprint), owner_env))
+  }
   .imaging_require_capability("radiomics-cpu", "pyradiomics_extract")
   .imaging_require_segmenter(segmenter)
   visibility <- "global"
@@ -76,10 +85,13 @@ imagingProcessRadiomicsCollectionDS <- function(request_encoded) {
 #' @export
 imagingProcessRadiomicsAssetDS <- function(request_encoded) {
   .dsimaging_require_literal_arguments()
-  owner_env <- parent.frame()
-  req <- .imaging_allowed_list(.imaging_request(request_encoded),
+  .imaging_process_radiomics_asset(.imaging_request(request_encoded), parent.frame())
+}
+
+.imaging_process_radiomics_asset <- function(request, owner_env) {
+  req <- .imaging_allowed_list(request,
     c("handle", "dataset_id", "image_asset", "mask_asset", "profile",
-      "alias", "name"), "workflow request")
+      "alias", "name", "expected_effective_settings_fingerprint"), "workflow request")
   context <- .imaging_authorized_request(req, owner_env)
   req <- context$request
   dataset_id <- context$authorized$dataset_id
@@ -95,6 +107,11 @@ imagingProcessRadiomicsAssetDS <- function(request_encoded) {
   runtime_identity <- .imaging_runtime_identity(unit_selection)
   effective_profile <- .effective_radiomics_profile(profile, snapshot = TRUE)
   profile_signature <- effective_profile$effective_settings_hash
+  expected <- req$expected_effective_settings_fingerprint
+  if (!is.null(expected) && !identical(expected, profile_signature))
+    stop("Effective radiomics settings changed after preflight.", call. = FALSE)
+  plan <- if (is.null(expected)) NULL else list(operation = "radiomics",
+    profile = profile$name, effective_settings_fingerprint = profile_signature)
   output_kind <- .imaging_radiomics_kind(effective_profile)
 
   worker_assets <- c(image_asset, mask_asset)
@@ -116,9 +133,9 @@ imagingProcessRadiomicsAssetDS <- function(request_encoded) {
     execution_unit = unit_selection)
   existing <- find_asset_by_hash(dataset_id, hash, collection_seal)
   if (!is.null(existing)) {
-    return(.imaging_reuse_handle(existing, dataset_id, owner_env,
-      output_asset_kind = output_kind, derivation_hash = hash,
-      collection_seal = collection_seal))
+    workflow <- .imaging_reuse_handle(existing, dataset_id, owner_env,
+      output_asset_kind = output_kind, derivation_hash = hash, collection_seal = collection_seal)
+    return(.imaging_seal_plan_workflow(workflow, plan, runtime_identity, owner_env))
   }
 
   worker_dataset_id <- .register_imaging_worker_context(context$authorized,
@@ -149,9 +166,10 @@ imagingProcessRadiomicsAssetDS <- function(request_encoded) {
       publish_step,
       .imaging_step_safe_summary()
     ))
-  .imaging_submit_job(.imaging_enrich_job_resources(job), owner_env,
+  workflow <- .imaging_submit_job(.imaging_enrich_job_resources(job), owner_env,
     dataset_id, worker_dataset_id, output_kind, hash,
     unit_selection = unit_selection, collection_seal = collection_seal)
+  .imaging_seal_plan_workflow(workflow, plan, runtime_identity, owner_env)
 }
 
 #' Submit a segmentation job
@@ -162,7 +180,8 @@ imagingProcessSegmentationCollectionDS <- function(request_encoded) {
   .dsimaging_require_literal_arguments()
   owner_env <- parent.frame()
   req <- .imaging_allowed_list(.imaging_request(request_encoded),
-    c("handle", "dataset_id", "image_asset", "segmenter", "alias", "name"),
+    c("handle", "dataset_id", "image_asset", "segmenter", "alias", "name",
+      "expected_effective_settings_fingerprint"),
     "workflow request")
   context <- .imaging_authorized_request(req, owner_env)
   req <- context$request
@@ -170,13 +189,18 @@ imagingProcessSegmentationCollectionDS <- function(request_encoded) {
   collection_seal <- .imaging_authorized_collection_seal(context$authorized)
   segmenter <- .imaging_segmenter_spec(req$segmenter %||%
     stop("segmenter is required.", call. = FALSE))
+  plan <- .imaging_enforce_plan(req, "segmentation")
   if (identical(segmenter$provider, "existing_mask_asset")) {
-    tryCatch(.imaging_worker_manifest(
+    manifest <- tryCatch(.imaging_worker_manifest(
       context$authorized, asset_names = segmenter$mask_asset),
       error = function(e) stop("Requested imaging asset is unavailable.",
                                call. = FALSE))
-    return(.imaging_source_asset_handle(
-      segmenter$mask_asset, dataset_id, owner_env))
+    selected <- manifest$assets[[segmenter$mask_asset]]$.dsimaging_asset_identity$asset_id %||%
+      segmenter$mask_asset
+    workflow <- .imaging_source_asset_handle(selected, dataset_id, owner_env)
+    return(.imaging_seal_plan_workflow(workflow, plan,
+      compute_derivation_hash(contract = "source-mask-runtime-v1"), owner_env,
+      collection_seal = collection_seal))
   }
   .imaging_require_segmenter(segmenter)
   unit_selection <- dsHPC::hpcUnitSelectionInternal(owner_env,
@@ -197,12 +221,13 @@ imagingProcessSegmentationCollectionDS <- function(request_encoded) {
     image_asset = image_asset,
     image_input_identity = image_input_identity,
     runtime_identity = runtime_identity,
-    segmenter = segmenter, execution_unit = unit_selection)
+    segmenter = segmenter, execution_unit = unit_selection,
+    plan_signature = if (!is.null(plan)) plan$effective_settings_fingerprint else NULL)
   existing <- find_asset_by_hash(dataset_id, hash, collection_seal)
   if (!is.null(existing)) {
-    return(.imaging_reuse_handle(existing, dataset_id, owner_env,
-      output_asset_kind = "mask_root", derivation_hash = hash,
-      collection_seal = collection_seal))
+    workflow <- .imaging_reuse_handle(existing, dataset_id, owner_env,
+      output_asset_kind = "mask_root", derivation_hash = hash, collection_seal = collection_seal)
+    return(.imaging_seal_plan_workflow(workflow, plan, runtime_identity, owner_env))
   }
 
   runner <- .imaging_segmenter_runner(segmenter$provider)
@@ -228,9 +253,10 @@ imagingProcessSegmentationCollectionDS <- function(request_encoded) {
     steps = list(.imaging_step_resolve_dataset(worker_dataset_id),
       .imaging_step_run_artifact(runner, config = config),
       publish_step, .imaging_step_safe_summary()))
-  .imaging_submit_job(.imaging_enrich_job_resources(job), owner_env,
+  workflow <- .imaging_submit_job(.imaging_enrich_job_resources(job), owner_env,
     dataset_id, worker_dataset_id, "mask_root", hash,
     unit_selection = unit_selection, collection_seal = collection_seal)
+  .imaging_seal_plan_workflow(workflow, plan, runtime_identity, owner_env)
 }
 
 #' Submit a chained segmentation and radiomics job
@@ -483,6 +509,8 @@ imagingRecoverWorkflowDS <- function(tracking_id, handle_symbol = "img") {
 .imaging_recover_tracking_workflow <- function(tracking_id, handle_symbol,
                                                 owner_env) {
   tracking_id <- .imaging_tracking_id(tracking_id)
+  if (file.exists(.imaging_plan_record_path(tracking_id)))
+    return(.imaging_recover_plan_workflow(tracking_id, handle_symbol, owner_env))
   generation <- .imaging_generation_for_tracking(tracking_id)
   if (!as.character(generation$kind) %in% c("radiomics_collection", "voxel_map_root") ||
       !identical(as.character(generation$visibility), "global")) {
@@ -661,14 +689,15 @@ imagingWorkflowStatusDS <- function(reference_symbol) {
 
 .imaging_workflow_fingerprints <- function(reference_symbol, result, owner_env) {
   workflow <- .resolve_imaging_workflow(reference_symbol, owner_env = owner_env)
-  scientific <- runtime <- NULL
+  scientific <- workflow$plan$effective_settings_fingerprint
+  runtime <- workflow$plan$runtime_fingerprint
   if (!is.null(workflow$generation_id)) {
     generation <- get_generation(workflow$generation_id)
     spec <- tryCatch(jsonlite::fromJSON(generation$spec_json,
       simplifyVector = FALSE), error = function(e) NULL)
     scientific <- spec$profile_signature
     runtime <- spec$runtime_identity
-  } else if (!is.null(result$asset_id)) {
+  } else if (is.null(workflow$plan) && !is.null(result$asset_id)) {
     db <- .asset_db_connect()
     on.exit(.asset_db_close(db), add = TRUE)
     asset <- .asset_get(db, result$asset_id)
@@ -706,7 +735,9 @@ imagingWorkflowStatusDS <- function(reference_symbol) {
     return(result)
   }
   if (identical(workflow$action, "source_asset")) {
-    return(list(state = "PUBLISHED", is_done = TRUE))
+    result <- list(state = "PUBLISHED", is_done = TRUE, source_asset = workflow$asset_name)
+    if (!is.null(workflow$tracking_id)) result$tracking_id <- workflow$tracking_id
+    return(result)
   }
   if (identical(workflow$action, "tracking")) {
     tracking_id <- .imaging_tracking_id(workflow$tracking_id)

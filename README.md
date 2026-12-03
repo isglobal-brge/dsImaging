@@ -4,7 +4,7 @@ dsImaging connects a released imaging collection to a DataSHIELD profile. Images
 masks, embeddings and patient measurements stay at the site; analysts work through
 [dsImagingClient](https://github.com/isglobal-brge/dsImagingClient) and ordinary dsBase.
 The data manager prepares the collection in the
-[dsImaging manager](https://github.com/isglobal-brge/dsimaging-admin).
+[dsImaging store](https://github.com/isglobal-brge/dsimaging-store).
 
 ## Choose a prepared profile
 

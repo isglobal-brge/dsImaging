@@ -69,14 +69,7 @@
   document
 }
 
-# Called inside an authorized domain method. Patient identifiers, source paths,
-# seeds and the inverse token map remain under the site's private context root.
-.foundation_prepare <- function(authorized, profile, image_asset = "images") {
-  .imaging_require_capability("foundation-model", "foundation_model")
-  receipt <- .imaging_capability_receipt("foundation-model")
-  synthetic <- identical(profile$profile, "pai_ct_synthetic_v1")
-  if (!identical(synthetic, identical(receipt$variant, "synthetic")))
-    stop("Foundation profile does not match the prepared runtime.", call. = FALSE)
+.foundation_inputs <- function(authorized, image_asset) {
   snapshot <- .validate_imaging_collection_snapshot(authorized$collection_snapshot %||%
     authorized$handle$collection_snapshot)
   metadata <- .snapshot_read_table(authorized$manifest$metadata, authorized$backend, "metadata")
@@ -101,6 +94,20 @@
   .assert_exact_imaging_roster(ids, authorized$privacy_roster, context = "Foundation input")
   tab <- tab[match(ids, tab$sample_id), , drop = FALSE]
   if (anyNA(tab$sample_id)) stop("Tumour seeds do not cover the admitted roster.", call. = FALSE)
+  list(data = tab, records = records, ids = ids, manifest = worker_manifest, map = map)
+}
+
+# Called inside an authorized domain method. Patient identifiers, source paths,
+# seeds and the inverse token map remain under the site's private context root.
+.foundation_prepare <- function(authorized, profile, image_asset = "images") {
+  .imaging_require_capability("foundation-model", "foundation_model")
+  receipt <- .imaging_capability_receipt("foundation-model")
+  synthetic <- identical(profile$profile, "pai_ct_synthetic_v1")
+  if (!identical(synthetic, identical(receipt$variant, "synthetic")))
+    stop("Foundation profile does not match the prepared runtime.", call. = FALSE)
+  inputs <- .foundation_inputs(authorized, image_asset)
+  tab <- inputs$data; records <- inputs$records; ids <- inputs$ids
+  worker_manifest <- inputs$manifest; map <- inputs$map
   id <- gsub("-", "", uuid::UUIDgenerate(use.time = FALSE), fixed = TRUE)
   root <- file.path(.imaging_analysis_home(), "foundation", "preparation", id)
   if (.imaging_runner_path_is_symlink(root)) stop("Invalid foundation preparation directory.", call. = FALSE)
@@ -159,12 +166,14 @@ imagingProcessFoundationModelDS <- function(request_encoded) {
   .dsimaging_require_literal_arguments()
   owner_env <- parent.frame()
   req <- .imaging_allowed_list(.imaging_request(request_encoded),
-    c("handle", "dataset_id", "image_asset", "profile", "alias"), "foundation request")
+    c("handle", "dataset_id", "image_asset", "profile", "alias",
+      "expected_effective_settings_fingerprint"), "foundation request")
   context <- .imaging_authorized_request(req, owner_env)
   authorized <- context$authorized
   profile <- .foundation_profile(req$profile %||% "pai_ct_research_sitk_v1")
   image_asset <- .imaging_safe_name(req$image_asset %||% "images", "image_asset")
   alias <- .imaging_safe_name(req$alias, "alias", required = FALSE)
+  plan <- .imaging_enforce_plan(req, "foundation_model")
   .register_foundation_model_runners()
   .register_foundation_model_publishers()
   unit <- dsHPC::hpcUnitSelectionInternal(owner_env, default_label = "dsImaging")
@@ -210,8 +219,9 @@ imagingProcessFoundationModelDS <- function(request_encoded) {
       dsHPC::ds_step_publish("imaging_foundation", .foundation_outputs(),
         config = list(context_id = input$id, context_sha256 = digest::digest(file = path, algo = "sha256")),
         publisher_package = "dsImaging")))
-  .imaging_submit_job(job, owner_env, authorized$dataset_id, input$worker_context,
+  workflow <- .imaging_submit_job(job, owner_env, authorized$dataset_id, input$worker_context,
     "embedding_table", derivation, unit_selection = unit, collection_seal = seal)
+  .imaging_seal_plan_workflow(workflow, plan, runtime_identity, owner_env)
 }
 
 .foundation_read_validated <- function(context, outputs) {

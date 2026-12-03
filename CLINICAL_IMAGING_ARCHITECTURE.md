@@ -17,7 +17,7 @@ durable execution.
 | `dsHPC` | Durable job and pipeline runtime, shared scheduler state, adaptive resource limits, backend execution, container/GPU policy, result references. |
 | `dsImaging` | Server-side imaging domain package: manifests, backends, catalog, masks, segmentation, radiomics, derived imaging assets, runner registration, publishers. |
 | `dsImagingClient` | User-facing client DSL: dataset/catalog queries, segmenter/profile constructors, workflow submission, collection status/publish helpers. |
-| dsImaging manager | Optional data-store/controller layer that prepares and publishes image collections as manifest-backed datasets consumable by `dsImaging`. |
+| dsImaging store | Optional data-store/controller layer that prepares and publishes image collections as manifest-backed datasets consumable by `dsImaging`. |
 | `dsFlower` | Consumer of analysis-ready feature tables, masks, and image-derived datasets; it should not run segmentation/radiomics itself. |
 
 Radiomics is a module inside `dsImaging`. The operational unit is the full
@@ -120,7 +120,7 @@ families under one package namespace:
 
 | Family | Required Functions |
 | --- | --- |
-| Dataset ingestion | File/S3 manifests, dsImaging manager manifest consumption, content hash indexes, sample manifests, labels, multi-root datasets. |
+| Dataset ingestion | File/S3 manifests, dsImaging store manifest consumption, content hash indexes, sample manifests, labels, multi-root datasets. |
 | Format support | NIfTI, NRRD, MHA/MHD, DICOM series, DICOM SEG, RTSTRUCT/RTDOSE/RTPLAN references, PNG/JPEG masks for 2D workflows. |
 | Preprocessing | DICOM-to-NIfTI conversion hooks, resampling, intensity normalization, clamping/windowing, float32 casting; orientation canonicalization, cropping, bias correction, and registration are extension runner targets. |
 | Segmentation | Existing masks, CT threshold, LungMask, TotalSegmentator, nnU-Net, MONAI bundles, multi-label masks, ROI selection, and mask post-processing; external/custom runner registration is handled through dsHPC runner YAML. |

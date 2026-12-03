@@ -1,6 +1,14 @@
 # dsImaging 0.7.0: migration by role
 
-* **Data manager:** regenerate Resource settings in dsImaging manager 0.4.0.
+* Plan readiness and scientific fingerprints now cover segmentation and frozen
+  foundation models. Submissions reject settings changed since preflight; saved
+  study runs recover under fresh collection authorization. Derived masks remain
+  opaque server-side references and feature assignment retains dsBase gates.
+* Radiomics plans accept newly derived mask aliases through the existing sealed
+  asset workflow; existing-mask segmentation can assign those derived masks too.
+* The complete data-manager tool is distributed as `dsimaging-store` 0.4.0.
+
+* **Data manager:** regenerate Resource settings in dsImaging store 0.4.0.
   New `imaging+collection` Resources pin immutable relational releases; schema-1
   Resources remain readable. Preserve patient mappings and clinical-table keys.
 * **DataSHIELD administrator:** select a prepared 0.7.0 flavour with dsHPC 0.5.0

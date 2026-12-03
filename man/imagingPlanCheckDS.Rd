@@ -2,7 +2,7 @@
 % Please edit documentation in R/plan_check.R
 \name{imagingPlanCheckDS}
 \alias{imagingPlanCheckDS}
-\title{Check a radiomics plan before submission}
+\title{Check an imaging plan before submission}
 \usage{
 imagingPlanCheckDS(request_encoded)
 }
@@ -14,5 +14,5 @@ handle, operation, profile and segmenter.}
 Public capability states and scientific/runtime fingerprints only.
 }
 \description{
-Check a radiomics plan before submission
+Check an imaging plan before submission
 }

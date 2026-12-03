@@ -8,7 +8,7 @@ their existing registry/direct-S3 behavior during migration.
 ## Registration
 
 In Opal choose **Released imaging collection** and paste the complete JSON printed
-by dsimaging-admin 0.4.0. Supply S3 credentials in the form's credential fields.
+by dsimaging-store 0.4.0. Supply S3 credentials in the form's credential fields.
 For scripts:
 
 ```r

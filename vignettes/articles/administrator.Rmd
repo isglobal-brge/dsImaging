@@ -8,7 +8,7 @@ vignette: >
 ---
 
 Choose a prepared dsImaging 0.7.0 Rock/Armadillo profile, create the Resource
-from the dsImaging manager's fields, and grant access. That is the routine
+from the dsImaging store's fields, and grant access. That is the routine
 administrator workflow. Capability installation belongs to the profile builder;
 there is no per-study registration, roster, analysis contract or bespoke threshold.
 

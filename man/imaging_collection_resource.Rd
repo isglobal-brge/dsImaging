@@ -24,7 +24,7 @@ imaging_collection_resource(
 A resourcer Resource; register it in Opal or serialize for Armadillo.
 }
 \description{
-Administrator API. Paste the settings JSON printed by dsimaging-admin, or
+Administrator API. Paste the settings JSON printed by dsimaging-store, or
 pass its parsed list. Both 0.4.0 handoffs and native collection handoffs are
 accepted. The released relational manifest is selected automatically;
 filesystem resources need no registry or options. Credentials belong only

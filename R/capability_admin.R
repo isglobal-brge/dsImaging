@@ -207,8 +207,8 @@
 }
 
 .imaging_run_admin <- function(command, args, timeout = 300L) {
-  out <- tempfile("dsimaging-admin-")
-  err <- tempfile("dsimaging-admin-")
+  out <- tempfile("dsimaging-store-")
+  err <- tempfile("dsimaging-store-")
   on.exit(unlink(c(out, err)), add = TRUE)
   status <- suppressWarnings(system2(command, vapply(args, shQuote, character(1)),
     stdout = out, stderr = err, timeout = timeout,

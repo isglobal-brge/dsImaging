@@ -33,7 +33,7 @@
 
 #' Create a pinned collection Resource from manager settings
 #'
-#' Administrator API. Paste the settings JSON printed by dsimaging-admin, or
+#' Administrator API. Paste the settings JSON printed by dsimaging-store, or
 #' pass its parsed list. Both 0.4.0 handoffs and native collection handoffs are
 #' accepted. The released relational manifest is selected automatically;
 #' filesystem resources need no registry or options. Credentials belong only

@@ -1,13 +1,13 @@
 var dsImaging = {
   settings: {
     title: "Imaging collections",
-    description: "Released filesystem or S3 collections from dsimaging-admin.",
+    description: "Released filesystem or S3 collections from dsimaging-store.",
     web: "https://github.com/isglobal-brge/dsImaging",
     categories: [{name: "imaging", title: "Imaging", description: "Patient-aware released collections"}],
     types: [{
       name: "imaging-collection",
       title: "Released imaging collection",
-      description: "Paste the Resource settings JSON printed by dsimaging-admin. The release stays pinned until this Resource is updated.",
+      description: "Paste the Resource settings JSON printed by dsimaging-store. The release stays pinned until this Resource is updated.",
       tags: ["imaging"],
       parameters: {
         "$schema": "http://json-schema.org/schema#", type: "array",
