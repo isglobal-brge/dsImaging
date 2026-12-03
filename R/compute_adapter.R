@@ -39,9 +39,18 @@
   getExportedValue("dsHPC", operation)(...)
 }
 
-.ensure_imaging_compute <- function() {
+.imaging_compute_home <- function() {
+  # Read the current 0.4 configuration convention without loading compute.
+  environment_home <- Sys.getenv("DSHPC_HOME", "")
   home <- getOption("dshpc.home", getOption("default.dshpc.home",
-    Sys.getenv("DSHPC_HOME", "/srv/dshpc")))
+    if (nzchar(environment_home)) environment_home else "/srv/dshpc"))
+  if (!is.character(home) || length(home) != 1L || is.na(home) || !nzchar(home))
+    stop("Compute storage is not configured.", call. = FALSE)
+  home
+}
+
+.ensure_imaging_compute <- function() {
+  home <- .imaging_compute_home()
   if (identical(.dsimaging_env$compute_home, home)) return(invisible(TRUE))
   .register_imaging_analysis_runners()
   .register_imaging_publishers()

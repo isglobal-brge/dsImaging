@@ -1,4 +1,4 @@
-test_that("SEG and labelled-dose DataSHIELD requests execute from sealed maps", {
+test_that("SEG and labelled-dose extension fixtures execute from sealed maps", {
   python <- Sys.which("python3")
   skip_if(!nzchar(python), "python3 is unavailable")
   dependencies <- processx::run(python, c("-c",
@@ -18,6 +18,8 @@ test_that("SEG and labelled-dose DataSHIELD requests execute from sealed maps", 
     hpcRuntimeIdentityInternal = function(...) strrep("a", 64), .package = "dsHPC")
   testthat::local_mocked_bindings(find_asset_by_hash = function(...) NULL,
     .content_hash_for_resource = function(...) NULL,
+    .imaging_require_capability = function(...) TRUE,
+    .imaging_runtime_identity = function(...) strrep("a", 64),
     .imaging_submit_job = function(job, ...) {
       submitted <<- job
       structure(list(capability = paste0("imgw_", strrep("a", 64))),

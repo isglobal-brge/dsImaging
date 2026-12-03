@@ -149,8 +149,7 @@
   getOption(
     "dsimaging.worker_context_dir",
     getOption("default.dsimaging.worker_context_dir",
-      file.path(getOption("dshpc.home",
-        getOption("default.dshpc.home", "/srv/dshpc")),
+      file.path(.imaging_compute_home(),
         "staging", "dsimaging-contexts")))
 }
 

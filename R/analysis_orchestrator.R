@@ -918,7 +918,7 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
 
   # Build collection-level output directory
   output_root <- file.path(
-    getOption("dshpc.home", getOption("default.dshpc.home", "/srv/dshpc")),
+    .imaging_compute_home(),
     "publish",
     paste0("collection_", generation_id))
   dir.create(output_root, recursive = TRUE, showWarnings = FALSE)
@@ -1269,7 +1269,7 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
     # artifact_relpath may be absolute or relative
     if (!file.exists(artifact_path)) {
       # Try under dsHPC home
-      dshpc_home <- getOption("dshpc.home", "/srv/dshpc")
+      dshpc_home <- .imaging_compute_home()
       alt_path <- file.path(dshpc_home, "artifacts", artifact_path)
       if (!file.exists(alt_path)) {
         n_missing <- n_missing + 1L

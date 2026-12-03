@@ -18,8 +18,7 @@
   }
   # Default must match dsHPC's own default (.dshpc_home in dsHPC/R/zzz.R)
   # so that runner YAMLs land where the validator looks for them.
-  dshpc_home <- getOption("dshpc.home",
-    getOption("default.dshpc.home", "/srv/dshpc"))
+  dshpc_home <- .imaging_compute_home()
   runners_dir <- file.path(dshpc_home, "runners")
   if (.imaging_runner_path_is_symlink(runners_dir)) {
     stop("dsHPC runners directory must not be a symbolic link.",

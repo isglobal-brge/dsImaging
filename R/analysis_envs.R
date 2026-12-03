@@ -23,7 +23,7 @@ list_radiomics_envs <- function() list_imaging_analysis_envs()
 .radiomics_env_import_ok <- function(framework) .imaging_env_import_ok(framework)
 
 .imaging_runner_health <- function() {
-  home <- getOption("dshpc.home", getOption("default.dshpc.home", "/srv/dshpc"))
+  home <- .imaging_compute_home()
   expected <- c("pyradiomics_extract", "lungmask_infer", "ct_lung_threshold",
     "totalsegmentator_infer", "nnunetv2_predict", "monai_bundle_infer",
     "dicom_convert", "dsimaging_image_preprocess", "mask_ops", "imaging_qc_metrics",

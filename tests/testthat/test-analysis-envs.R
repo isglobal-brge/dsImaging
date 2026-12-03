@@ -43,7 +43,8 @@ test_that("runner registration pins environment paths for detached workers", {
   dir.create(file.path(dshpc_home, "runners"), recursive = TRUE,
              mode = "0770")
   withr::local_options(list(
-    dshpc.home = dshpc_home,
+    dshpc.home = NULL,
+    default.dshpc.home = NULL,
     dsimaging.analysis.home = imaging_home,
     dsimaging.analysis.venv_root = NULL,
     default.dsimaging.analysis.venv_root = NULL,
@@ -53,6 +54,7 @@ test_that("runner registration pins environment paths for detached workers", {
     default.dsimaging.credentials_path = NULL
   ))
   withr::local_envvar(c(
+    DSHPC_HOME = dshpc_home,
     DSIMAGING_ANALYSIS_VENV_ROOT = venv_root,
     DSIMAGING_CREDENTIALS_PATH = credentials_path
   ))
