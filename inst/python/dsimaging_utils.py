@@ -12,7 +12,22 @@ IMAGE_EXTS = (".nii.gz", ".nii", ".nrrd", ".mha", ".dcm", ".png", ".jpg", ".jpeg
 MASK_EXTS = (".nii.gz", ".nii", ".nrrd", ".mha", ".png", ".jpg", ".jpeg", ".tif", ".tiff")
 
 
+_REQUEST_CONFIG = None
+_REQUEST_CONTEXT = None
+_REQUEST_INPUT_DIR = None
+
+
+def install_request(config, context, input_dir):
+    global _REQUEST_CONFIG, _REQUEST_CONTEXT, _REQUEST_INPUT_DIR
+    _REQUEST_CONFIG = dict(config)
+    _REQUEST_CONTEXT = context or {}
+    _REQUEST_INPUT_DIR = input_dir
+
+
 def cfg(name, default=None):
+    if _REQUEST_CONFIG is not None:
+        value = _REQUEST_CONFIG.get(name, default)
+        return default if value is None or value == "" else value
     value = os.environ.get(f"DSHPC_CFG_{name.upper()}")
     if value is None or value == "":
         return default
@@ -141,6 +156,8 @@ def worker_context():
     manifest, registry, database, or filesystem path.  The context id and path
     are injected by dsImaging after handle authorization.
     """
+    if _REQUEST_CONFIG is not None:
+        return _REQUEST_CONTEXT
     context_id = cfg("dataset_id", "")
     if not re.fullmatch(r"dsctx_[0-9a-f]{64}", str(context_id)):
         return {}
@@ -308,7 +325,8 @@ def resolve_asset_path(asset_name, role="images", explicit=None):
             if staged and os.path.exists(staged):
                 return staged
 
-    input_dir = os.environ.get("DSHPC_INPUT_DIR") or cfg("input_dir")
+    input_dir = (_REQUEST_INPUT_DIR if _REQUEST_CONFIG is not None else
+                 os.environ.get("DSHPC_INPUT_DIR") or cfg("input_dir"))
     if input_dir and os.path.exists(input_dir):
         return input_dir
 

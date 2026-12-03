@@ -89,12 +89,11 @@ def main():
     parser.add_argument("--sample-id", default=None)
     args = parser.parse_args()
 
-    image = args.image or os.environ.get("DSHPC_CFG_IMAGE")
-    sample_id = args.sample_id or os.environ.get("DSHPC_CFG_SAMPLE_ID")
-    threshold = float(os.environ.get("DSHPC_CFG_THRESHOLD", args.threshold))
-    max_components = int(os.environ.get(
-        "DSHPC_CFG_MAX_COMPONENTS", args.max_components))
-    min_voxels = int(os.environ.get("DSHPC_CFG_MIN_VOXELS", args.min_voxels))
+    image = args.image or cfg("image")
+    sample_id = args.sample_id or cfg("sample_id")
+    threshold = float(cfg("threshold", args.threshold))
+    max_components = int(cfg("max_components", args.max_components))
+    min_voxels = int(cfg("min_voxels", args.min_voxels))
 
     collection_mode = not bool(image)
     if image:

@@ -20,6 +20,7 @@
 #' @keywords internal
 .imaging_runtime_identity <- function(unit_selection = NULL,
                                        capabilities = "radiomics-cpu") {
+  .ensure_imaging_compute()
   capabilities <- sort(unique(unlist(capabilities, use.names = FALSE)))
   seals <- stats::setNames(lapply(capabilities, .imaging_capability_identity),
                           capabilities)
@@ -27,8 +28,7 @@
     capabilities = seals, execution_unit = unit_selection,
     dsImaging = as.character(utils::packageVersion("dsImaging")),
     dsHPC = as.character(utils::packageVersion("dsHPC")),
-    runtime_revision = .imaging_hpc("runtime_revision",
-      list(.dshpc_unit = unit_selection)))
+    runtime_revision = dsHPC::hpcRuntimeIdentityInternal(unit_selection))
   if (!is.character(identity) || length(identity) != 1L || is.na(identity) ||
       !grepl("^[0-9a-f]{64}$", identity)) {
     stop("Imaging runtime identity is unavailable.", call. = FALSE)
@@ -69,7 +69,7 @@
     contract = "dsImaging-shared-tracking-v2",
     kind = kind,
     derivation_hash = derivation_hash)
-  created <- .imaging_hpc("hpcTrackingCreateInternal", reuse_key = reuse_key,
+  created <- dsHPC::hpcTrackingCreateInternal(reuse_key = reuse_key,
     kind = "imaging")
   if (!is.list(created) || !identical(created$kind, "imaging")) {
     stop("Shared imaging workflow tracking is unavailable.", call. = FALSE)
@@ -174,13 +174,12 @@
                                              success = TRUE) {
   tracking_id <- .imaging_tracking_id(tracking_id)
   .imaging_tracking_asset(asset_id)
-  .imaging_hpc("hpcTrackingPublishReferenceInternal",
-    tracking_id = tracking_id,
+  dsHPC::hpcTrackingPublishReferenceInternal(tracking_id = tracking_id,
     output_name = "imaging_asset",
     reference = asset_id,
     classification = "server_reusable")
   if (isTRUE(finish)) {
-    .imaging_hpc("hpcTrackingFinishInternal", tracking_id, success = isTRUE(success))
+    dsHPC::hpcTrackingFinishInternal(tracking_id, success = isTRUE(success))
   }
   invisible(asset_id)
 }
@@ -212,7 +211,7 @@
 #' Publish the asset produced by a direct dsHPC child
 #' @keywords internal
 .imaging_tracking_publish_job_asset <- function(job_id, asset_id) {
-  tracking_id <- .imaging_hpc("hpcTrackingForJobInternal", job_id)
+  tracking_id <- dsHPC::hpcTrackingForJobInternal(job_id)
   tracking_id <- .imaging_tracking_id(tracking_id, required = FALSE)
   if (is.null(tracking_id)) return(invisible(FALSE))
   # The publisher runs while the primary execution is still RUNNING. dsHPC
@@ -228,7 +227,7 @@
   tracking_id <- .imaging_generation_tracking_id(generation_id,
                                                   required = FALSE)
   if (is.null(tracking_id)) return(invisible(FALSE))
-  .imaging_hpc("hpcTrackingFinishInternal", tracking_id, success = isTRUE(success))
+  dsHPC::hpcTrackingFinishInternal(tracking_id, success = isTRUE(success))
   invisible(TRUE)
 }
 
@@ -248,8 +247,7 @@
                                             derivation_hash = NULL,
                                             collection_seal = NULL) {
   resolved <- tryCatch(
-    .imaging_hpc("hpcTrackingResolveOutputInternal",
-      reference_or_tracking_id, output_name = output_name),
+    dsHPC::hpcTrackingResolveOutputInternal(reference_or_tracking_id, output_name = output_name),
     error = function(e) NULL)
   valid <- inherits(resolved, "dshpc_domain_output_reference") &&
     is.list(resolved) && identical(resolved$provider, "dsImaging") &&

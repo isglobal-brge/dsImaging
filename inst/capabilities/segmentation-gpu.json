@@ -26,7 +26,8 @@
         "dsimaging_model_bundles.py",
         "dsimaging_seg_monai.py",
         "dsimaging_utils.py",
-        "sitecustomize.py"
+        "sitecustomize.py",
+        "dsimaging_request.py"
       ],
       "smoke": "monai-nifti-v1",
       "torch_variant": "cuda12.4",

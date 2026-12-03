@@ -42,9 +42,9 @@ def main():
     print(f"LungMask inference")
     print(f"  Model: {args.model}")
 
-    # Merge CLI args with env vars (dsHPC sets DSHPC_CFG_* from config)
-    image = args.image or os.environ.get("DSHPC_CFG_IMAGE")
-    sample_id = getattr(args, "sample_id", None) or os.environ.get("DSHPC_CFG_SAMPLE_ID")
+    # Read the installed request context (legacy standalone CLI remains supported).
+    image = args.image or cfg("image")
+    sample_id = getattr(args, "sample_id", None) or cfg("sample_id")
 
     collection_mode = not bool(image)
     if image:

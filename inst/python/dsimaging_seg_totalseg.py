@@ -43,10 +43,10 @@ def main():
     print(f"TotalSegmentator inference")
     print(f"  Task: {args.task}")
 
-    # Merge CLI args with env vars (dsHPC sets DSHPC_CFG_* from config)
-    image = args.image or os.environ.get("DSHPC_CFG_IMAGE")
-    sample_id = getattr(args, "sample_id", None) or os.environ.get("DSHPC_CFG_SAMPLE_ID")
-    fast = os.environ.get("DSHPC_CFG_FAST", "").lower() in ("true", "1", "yes")
+    # Read the installed request context (legacy standalone CLI remains supported).
+    image = args.image or cfg("image")
+    sample_id = getattr(args, "sample_id", None) or cfg("sample_id")
+    fast = cfg("fast", "").lower() in ("true", "1", "yes")
 
     # Single-image mode
     collection_mode = not bool(image)

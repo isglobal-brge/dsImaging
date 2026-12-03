@@ -158,8 +158,7 @@
   tracking_established <- FALSE
   on.exit({
     if (!tracking_established && !isTRUE(tracking$reused)) {
-      tryCatch(.imaging_hpc("hpcTrackingFinishInternal",
-        tracking_id, success = FALSE), error = function(e) NULL)
+      tryCatch(dsHPC::hpcTrackingFinishInternal(tracking_id, success = FALSE), error = function(e) NULL)
     }
   }, add = TRUE)
 
@@ -430,7 +429,7 @@
 
   submitted <- list()
   active_n <- tryCatch(
-    as.integer(.imaging_hpc("count_active_jobs", paste0("%", generation_id, "%"))),
+    as.integer(dsHPC::count_active_jobs(paste0("%", generation_id, "%"))),
     error = function(e) 0L)
   slots <- max(0L, .imaging_max_inflight() - active_n)
   if (slots <= 0L) {
@@ -581,8 +580,7 @@
     )
 
     tryCatch({
-      spec_enc <- .dsr_encode(job_spec)
-      result <- .imaging_hpc("hpcSubmitInternal", spec_enc,
+      result <- .imaging_sdk_submit(job_spec,
         unit_selection = gen_spec$dshpc_unit %||% NULL,
         tracking_id = tracking_id)
       record_item_status(
@@ -647,7 +645,7 @@
   claimed_ids <- items$sample_id[items$status == "claimed"]
   running_ids <- items$sample_id[items$status == "running"]
   active_jobs <- tryCatch(
-    .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
+    dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
       states = c("PENDING", "RUNNING")),
     error = function(e) data.frame())
   retrying_jobs <- if (nrow(active_jobs) > 0 &&
@@ -671,7 +669,7 @@
     claimed_ids <- items$sample_id[items$status == "claimed"]
     running_ids <- items$sample_id[items$status == "running"]
     active_jobs <- tryCatch(
-      .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
+      dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
         states = c("PENDING", "RUNNING")),
       error = function(e) data.frame())
     retrying_jobs <- if (nrow(active_jobs) > 0 &&
@@ -773,8 +771,7 @@
     on.exit(options(dshpc.admin_key = previous_admin_key), add = TRUE)
   }
 
-  cancelled <- .imaging_hpc("cancel_jobs_by_tag",
-    paste0("%", generation_id, "%"),
+  cancelled <- dsHPC::cancel_jobs_by_tag(paste0("%", generation_id, "%"),
     admin_key = admin_key_enc,
     reason = reason,
     states = c("PENDING", "RUNNING"))
@@ -1134,7 +1131,7 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
   running <- get_generation_items(generation_id, status = "running")
   if (nrow(running) == 0) return(0L)
 
-  active_jobs <- .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
+  active_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
     states = c("PENDING", "RUNNING"))
   active_sids <- character(0)
   if (nrow(active_jobs) > 0) {
@@ -1415,7 +1412,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
                          drop = FALSE]
   if (nrow(pending_items) == 0) return(invisible(NULL))
 
-  done_jobs <- .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
+  done_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
     states = c("FINISHED", "PUBLISHED"))
   if (nrow(done_jobs) == 0) return(invisible(NULL))
 
@@ -1456,7 +1453,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
   candidates <- c("radiomics.parquet", "features.parquet", "radiomics.csv",
                   "features.csv")
   for (nm in candidates) {
-    ref <- tryCatch(.imaging_hpc("get_job_output_ref", job_id, nm,
+    ref <- tryCatch(dsHPC::get_job_output_ref(job_id, nm,
       required_label = "dsImaging_image"), error = function(e) NULL)
     if (!is.null(ref)) return(ref)
   }
@@ -1520,7 +1517,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
   if (nrow(pending_items) == 0) return(invisible(NULL))
 
   # Query dsHPC for failed jobs tagged with this generation
-  failed_jobs <- .imaging_hpc("query_failed_jobs", paste0("%", generation_id, "%"))
+  failed_jobs <- dsHPC::query_failed_jobs(paste0("%", generation_id, "%"))
 
   if (nrow(failed_jobs) == 0) return(invisible(NULL))
 
@@ -1548,7 +1545,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
                          drop = FALSE]
   if (nrow(pending_items) == 0) return(invisible(NULL))
 
-  cancelled_jobs <- .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
+  cancelled_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
     states = "CANCELLED")
   if (nrow(cancelled_jobs) == 0) return(invisible(NULL))
 
@@ -1574,7 +1571,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
                                              "failed"), , drop = FALSE]
   if (nrow(pending_items) == 0) return(invisible(NULL))
 
-  active_jobs <- .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
+  active_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
     states = c("PENDING", "RUNNING"))
   if (nrow(active_jobs) == 0) return(invisible(NULL))
 
@@ -1666,7 +1663,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
 #' Get current owner_id
 #' @keywords internal
 .dsr_owner_id <- function() {
-  tryCatch(.imaging_hpc("get_owner_id"), error = function(e) {
+  tryCatch(dsHPC::get_owner_id(), error = function(e) {
     Sys.getenv("USER", Sys.info()[["user"]] %||% "unknown")
   })
 }

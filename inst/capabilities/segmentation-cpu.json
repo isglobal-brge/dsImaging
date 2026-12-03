@@ -25,7 +25,8 @@
         "dsimaging_dicom.py",
         "dsimaging_seg_ct_threshold.py",
         "dsimaging_utils.py",
-        "sitecustomize.py"
+        "sitecustomize.py",
+        "dsimaging_request.py"
       ],
       "smoke": "threshold-nifti-v1",
       "torch_variant": null,
@@ -48,7 +49,8 @@
         "dsimaging_model_bundles.py",
         "dsimaging_seg_monai.py",
         "dsimaging_utils.py",
-        "sitecustomize.py"
+        "sitecustomize.py",
+        "dsimaging_request.py"
       ],
       "smoke": "monai-nifti-v1",
       "torch_variant": "cpu",

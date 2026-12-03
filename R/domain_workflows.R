@@ -31,7 +31,7 @@ imagingProcessRadiomicsCollectionDS <- function(request_encoded) {
       batch_size > 100L) {
     stop("batch_size must be between 1 and 100.", call. = FALSE)
   }
-  unit_selection <- .imaging_hpc("hpcUnitSelectionInternal", owner_env,
+  unit_selection <- dsHPC::hpcUnitSelectionInternal(owner_env,
     default_label = "dsImaging")
 
   scan <- tryCatch(
@@ -90,7 +90,7 @@ imagingProcessRadiomicsAssetDS <- function(request_encoded) {
   profile <- .imaging_profile_spec(req$profile %||%
     list(name = "ibsi_ct_3d_v1", bin_width = 25))
   visibility <- "global"
-  unit_selection <- .imaging_hpc("hpcUnitSelectionInternal", owner_env,
+  unit_selection <- dsHPC::hpcUnitSelectionInternal(owner_env,
     default_label = "dsImaging")
   runtime_identity <- .imaging_runtime_identity(unit_selection)
   effective_profile <- .effective_radiomics_profile(profile, snapshot = TRUE)
@@ -178,7 +178,7 @@ imagingProcessSegmentationCollectionDS <- function(request_encoded) {
       segmenter$mask_asset, dataset_id, owner_env))
   }
   .imaging_require_segmenter(segmenter)
-  unit_selection <- .imaging_hpc("hpcUnitSelectionInternal", owner_env,
+  unit_selection <- dsHPC::hpcUnitSelectionInternal(owner_env,
     default_label = "dsImaging")
   runtime_identity <- .imaging_runtime_identity(unit_selection,
     .imaging_capabilities_for_segmenter(segmenter))
@@ -254,7 +254,7 @@ imagingProcessSegmentAndExtractDS <- function(request_encoded) {
     list(name = "ibsi_ct_3d_v1", bin_width = 25))
   visibility <- "global"
   .imaging_require_segmenter(segmenter)
-  unit_selection <- .imaging_hpc("hpcUnitSelectionInternal", owner_env,
+  unit_selection <- dsHPC::hpcUnitSelectionInternal(owner_env,
     default_label = "dsImaging")
   runtime_identity <- .imaging_runtime_identity(unit_selection,
     c("radiomics-cpu", .imaging_capabilities_for_segmenter(segmenter)))
@@ -492,7 +492,7 @@ imagingRecoverWorkflowDS <- function(tracking_id, handle_symbol = "img") {
                  collection_seal)) {
     stop("Shared imaging workflow is unavailable.", call. = FALSE)
   }
-  tracking_status <- .imaging_hpc("hpcTrackingStatusInternal", tracking_id)
+  tracking_status <- dsHPC::hpcTrackingStatusInternal(tracking_id)
   if (!is.list(tracking_status) ||
       !identical(tracking_status$tracking_id, tracking_id)) {
     stop("Shared imaging workflow is unavailable.", call. = FALSE)
@@ -705,7 +705,7 @@ imagingWorkflowStatusDS <- function(reference_symbol) {
   }
   if (identical(workflow$action, "tracking")) {
     tracking_id <- .imaging_tracking_id(workflow$tracking_id)
-    status <- tryCatch(.imaging_hpc("hpcTrackingStatusInternal", tracking_id),
+    status <- tryCatch(dsHPC::hpcTrackingStatusInternal(tracking_id),
                        error = function(e) NULL)
     if (is.null(status) || !is.character(status$state) ||
         length(status$state) != 1L || is.na(status$state) ||
@@ -749,7 +749,7 @@ imagingWorkflowStatusDS <- function(reference_symbol) {
   tracking_id <- .imaging_tracking_id(
     workflow$tracking_id %||% NULL, required = FALSE)
   tracking_status <- if (is.null(tracking_id)) NULL else tryCatch(
-    .imaging_hpc("hpcTrackingStatusInternal", tracking_id), error = function(e) NULL)
+    dsHPC::hpcTrackingStatusInternal(tracking_id), error = function(e) NULL)
   if (is.list(tracking_status) && isTRUE(tracking_status$is_done)) {
     tracked_asset <- tryCatch(.imaging_workflow_shared_asset(workflow),
                               error = function(e) NULL)
@@ -775,7 +775,7 @@ imagingWorkflowStatusDS <- function(reference_symbol) {
     }
   }
 
-  status <- tryCatch(.imaging_hpc("hpcStatusInternal", workflow$job,
+  status <- tryCatch(dsHPC::hpcStatusInternal(workflow$job,
     required_label = "dsImaging"), error = function(e) NULL)
   if (is.null(status)) {
     stop("Workflow status is unavailable.", call. = FALSE)
@@ -810,7 +810,7 @@ imagingWorkflowStatusDS <- function(reference_symbol) {
   missing_result <- state %in% c("FINISHED", "PUBLISHED") && is.null(asset_id)
   if (!is.null(tracking_id) &&
       (!state %in% c("FINISHED", "PUBLISHED") || missing_result)) {
-    .imaging_hpc("hpcTrackingFinishInternal", tracking_id, success = FALSE)
+    dsHPC::hpcTrackingFinishInternal(tracking_id, success = FALSE)
   }
   workflow$action <- "terminal"
   workflow$state <- if (missing_result) "FAILED" else if (!is.null(asset_id)) "PUBLISHED" else state
@@ -1550,7 +1550,7 @@ imagingListProfilesDS <- function() {
 
 #' @keywords internal
 .imaging_step <- function(type, plane = "session", ...) {
-  list(type = type, plane = plane, ...)
+  structure(list(type = type, plane = plane, ...), class = c("dshpc_step", "list"))
 }
 
 #' @keywords internal
@@ -1583,7 +1583,7 @@ imagingListProfilesDS <- function() {
 .imaging_job <- function(steps, label = "dsImaging", tags = NULL,
                          visibility = "private", name = NULL,
                          resource_class = "default", ...) {
-  list(steps = steps, name = name, label = label, tags = tags,
+  dsHPC::ds_job(steps = steps, name = name, label = label, tags = tags,
     visibility = visibility, resource_class = resource_class, ...)
 }
 
@@ -1639,11 +1639,11 @@ imagingListProfilesDS <- function() {
   job$.owner <- .dsr_owner_id()
   result <- tryCatch(
     if (is.null(unit_selection)) {
-      .imaging_hpc("hpcSubmitInternal", .dsr_encode(job), session_env = owner_env,
+      .imaging_sdk_submit(job, session_env = owner_env,
         tracking_id = tracking_id, tracking_role = "primary",
         tracking_finalize = TRUE)
     } else {
-      .imaging_hpc("hpcSubmitInternal", .dsr_encode(job),
+      .imaging_sdk_submit(job,
         unit_selection = unit_selection, tracking_id = tracking_id,
         tracking_role = "primary", tracking_finalize = TRUE)
     },
@@ -1651,8 +1651,7 @@ imagingListProfilesDS <- function() {
       tryCatch(.unregister_imaging_worker_context(worker_context_id),
                error = function(e2) NULL)
       if (!isTRUE(tracking$reused)) {
-        tryCatch(.imaging_hpc("hpcTrackingFinishInternal",
-          tracking_id, success = FALSE), error = function(e2) NULL)
+        tryCatch(dsHPC::hpcTrackingFinishInternal(tracking_id, success = FALSE), error = function(e2) NULL)
       }
       stop("Imaging workflow submission failed.", call. = FALSE)
     })
@@ -1725,7 +1724,7 @@ imagingListProfilesDS <- function() {
   required_runner <- if (identical(runner, "image_preprocess")) "dsimaging_image_preprocess" else runner
   .imaging_require_capability(.imaging_capabilities_for_runner(required_runner), required_runner)
   config <- .imaging_runner_config(runner, req$config %||% list())
-  unit_selection <- .imaging_hpc("hpcUnitSelectionInternal", owner_env,
+  unit_selection <- dsHPC::hpcUnitSelectionInternal(owner_env,
     default_label = "dsImaging")
   runtime_identity <- .imaging_runtime_identity(unit_selection,
     .imaging_capabilities_for_runner(runner))

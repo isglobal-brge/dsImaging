@@ -37,7 +37,8 @@
         "dsimaging_qc_metrics.py",
         "dsimaging_spatial.py",
         "dsimaging_utils.py",
-        "sitecustomize.py"
+        "sitecustomize.py",
+        "dsimaging_request.py"
       ],
       "smoke": "radiomics-parquet-v1",
       "torch_variant": null,

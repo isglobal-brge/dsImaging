@@ -11,6 +11,7 @@ import json
 import os
 import sys
 
+from dsimaging_utils import cfg
 from dsimaging_utils import (
     IMAGE_EXTS,
     MASK_EXTS,
@@ -97,10 +98,10 @@ def main():
                         help="Sample identifier (single-image mode)")
     args = parser.parse_args()
 
-    # Merge CLI args with env vars (dsHPC sets DSHPC_CFG_* from config)
-    image = args.image or os.environ.get("DSHPC_CFG_IMAGE")
-    mask = args.mask or os.environ.get("DSHPC_CFG_MASK")
-    sample_id = getattr(args, "sample_id", None) or os.environ.get("DSHPC_CFG_SAMPLE_ID")
+    # Read the installed request context (legacy standalone CLI remains supported).
+    image = args.image or cfg("image")
+    mask = args.mask or cfg("mask")
+    sample_id = getattr(args, "sample_id", None) or cfg("sample_id")
 
     print("dsImaging extraction")
 
@@ -124,8 +125,8 @@ def main():
         pairs = [(image, mask, sid)]
         print("  Single-image mode")
     else:
-        image_asset = os.environ.get("DSHPC_CFG_IMAGE_ASSET", "images")
-        mask_asset = os.environ.get("DSHPC_CFG_MASK_ASSET", "masks")
+        image_asset = cfg("image_asset", "images")
+        mask_asset = cfg("mask_asset", "masks")
         try:
             images = mapped_sample_files(
                 image_asset, "images", artifact_types=("image_root",),
@@ -147,7 +148,7 @@ def main():
 
     import pandas as pd
 
-    settings_sha256 = os.environ.get("DSHPC_CFG_SETTINGS_SHA256", "")
+    settings_sha256 = cfg("settings_sha256", "")
     try:
         extractor, selected_features = load_effective_profile(
             args.settings, settings_sha256)

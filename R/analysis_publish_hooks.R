@@ -334,7 +334,7 @@
     payload <- list.files(root, all.files = TRUE, no.. = TRUE,
       recursive = TRUE, full.names = TRUE)
     payload <- setdiff(payload, file.path(root,
-      c("dsimaging_output_manifest.json", "wsi_tiling_summary.json")))
+      c("dsimaging_output_manifest.json", "wsi_tiling_summary.json", "dsimaging_inventory.json")))
   }
   payload <- vapply(payload, normalizePath, character(1), winslash = "/",
                     mustWork = TRUE)
@@ -557,7 +557,7 @@
   requeue_stale_claimed_items(generation_id)
 
   # Check how many per-image jobs for this generation are currently active
-  active_n <- .imaging_hpc("count_active_jobs", paste0("%", generation_id, "%"))
+  active_n <- dsHPC::count_active_jobs(paste0("%", generation_id, "%"))
 
   max_inflight <- .imaging_max_inflight()
   if (active_n >= max_inflight) return(invisible(NULL))
@@ -739,8 +739,7 @@
       .owner = gen$owner_id)
 
     tryCatch({
-      spec_enc <- .dsr_encode(job_spec)
-      .imaging_hpc("hpcSubmitInternal", spec_enc,
+      .imaging_sdk_submit(job_spec,
         unit_selection = spec$dshpc_unit %||% NULL,
         tracking_id = tracking_id)
       record_item_status(
