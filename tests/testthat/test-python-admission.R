@@ -71,7 +71,7 @@ test_that("MONAI fake provider refuses missing extra or misplaced sample outputs
   expect_gte(result$negative_cases, 3L)
 })
 
-test_that("DataSHIELD routes execute and publish the same sealed synthetic inputs", {
+test_that("extension routes preserve sealed inputs with explicit fixture runtimes", {
   python <- Sys.which("python3")
   skip_if(!nzchar(python), "python3 is unavailable")
   dependencies <- processx::run(python, c("-c",
@@ -109,6 +109,11 @@ test_that("DataSHIELD routes execute and publish the same sealed synthetic input
   testthat::local_mocked_bindings(
     find_asset_by_hash = function(...) NULL,
     .content_hash_for_resource = function(...) NULL,
+    # These synthetic extension contracts do not certify an installed 0.7
+    # RT/WSI/MONAI capability. Capability denial is exercised separately.
+    .imaging_require_capability = function(...) TRUE,
+    .imaging_require_segmenter = function(...) TRUE,
+    .imaging_runtime_identity = function(...) strrep("a", 64),
     .imaging_submit_job = function(job, ...) {
       submitted <<- job
       structure(list(capability = paste0("imgw_", strrep("a", 64))),
