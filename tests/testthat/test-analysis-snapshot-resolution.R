@@ -126,6 +126,13 @@ test_that("collection scans use snapshot IDs and persist the execution unit", {
     allowed_labels = list("dsImaging"), allowed_runners = list())
   tracking_id <- "trk_11111111-2222-4333-8444-555555555555"
   testthat::local_mocked_bindings(
+    .imaging_runtime_identity = function(...) strrep("c", 64),
+    .imaging_require_capability = function(...) invisible(TRUE),
+    .imaging_require_segmenter = function(...) invisible(TRUE),
+    .validate_radiomics_settings_file = function(...) invisible(TRUE),
+    .ensure_imaging_compute = function(...) invisible(TRUE),
+    .package = "dsImaging")
+  testthat::local_mocked_bindings(
     hpcRuntimeIdentityInternal = function(unit_selection = NULL)
       strrep("c", 64),
     hpcTrackingCreateInternal = function(reuse_key = NULL, kind = "analysis") list(
@@ -216,10 +223,15 @@ test_that("per-image derivations bind reusable artifacts to an execution unit", 
 
 test_that("generation profile and mask inputs cannot change between batches", {
   profile <- list(name = "demo_ct_firstorder_v1", bin_width = 25L)
-  signature <- dsImaging:::.radiomics_profile_signature(profile)
+  withr::local_options(list(dsimaging.analysis.home = withr::local_tempdir()))
+  testthat::local_mocked_bindings(.validate_radiomics_settings_file = function(...) TRUE,
+    .package = "dsImaging")
+  effective <- dsImaging:::.effective_radiomics_profile(profile, snapshot = TRUE)
+  signature <- effective$effective_settings_hash
   hashes <- list(
     sample.B = strrep("b", 64), sample.A = strrep("a", 64))
-  spec <- list(profile_signature = signature,
+  spec <- list(profile = profile, profile_signature = signature,
+    profile_snapshot = dsImaging:::.radiomics_snapshot_config(effective),
     mask_hashes = dsImaging:::.ordered_sample_hashes(hashes))
 
   expect_identical(dsImaging:::.generation_profile_signature(spec, profile),

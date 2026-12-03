@@ -4,20 +4,18 @@ test_that("bundled profiles are listed", {
   expect_true("ibsi_ct_3d_v1" %in% profiles)
   expect_true("ibsi_mr_3d_v1" %in% profiles)
   expect_true("ibsi_force2d_v1" %in% profiles)
-  expect_true("voxel_map_firstorder_v1" %in% profiles)
+  expect_false("voxel_map_firstorder_v1" %in% profiles)
   expect_true("aerts_signature_v1" %in% profiles)
   expect_true("aerts_signature_v2" %in% profiles)
 })
 
 test_that("profiles can be read", {
-  if (requireNamespace("yaml", quietly = TRUE)) {
-    p <- read_radiomics_profile("ibsi_ct_3d_v1")
-    expect_true(is.list(p))
-    expect_true("setting" %in% names(p))
-    expect_true("featureClass" %in% names(p))
-    expect_equal(p$setting$binWidth, 25)
-    expect_false(p$setting$force2D)
-  }
+  p <- read_radiomics_profile("ibsi_ct_3d_v1")
+  expect_true(is.list(p))
+  expect_true("setting" %in% names(p))
+  expect_true("featureClass" %in% names(p))
+  expect_equal(p$setting$binWidth, 25)
+  expect_false(p$setting$force2D)
 })
 
 test_that("Aerts signature profile is available", {
@@ -75,17 +73,21 @@ test_that("extract runner config preserves selected feature vectors", {
 })
 
 test_that("published Aerts extraction yields exactly its four selected features", {
-  python <- Sys.which("python3")
-  skip_if(!nzchar(python), "python3 is unavailable")
+  python <- Sys.getenv("DSIMAGING_TEST_PYTHON", "")
+  skip_if(!nzchar(python), "Set DSIMAGING_TEST_PYTHON to select the required radiomics integration environment")
   dependencies <- processx::run(python, c("-c",
     "import yaml, numpy, SimpleITK, radiomics, pandas, pyarrow"),
     error_on_status = FALSE)
-  skip_if(dependencies$status != 0L, "PyRadiomics integration dependencies are unavailable")
+  expect_equal(dependencies$status, 0L, info = dependencies$stderr)
+  if (dependencies$status != 0L) stop("Configured radiomics dependencies are unavailable.")
   python_dir <- system.file("python", package = "dsImaging")
   if (!nzchar(python_dir)) python_dir <- normalizePath(
     testthat::test_path("..", "..", "inst", "python"), mustWork = TRUE)
   profile <- dsImaging:::.imaging_profile_spec(list(name = "aerts_signature_v2"))
   root <- withr::local_tempdir()
+  effective <- dsImaging:::.effective_radiomics_profile(profile)
+  settings <- file.path(root, "effective.json")
+  writeBin(charToRaw(effective$json), settings)
   images <- file.path(root, "images")
   masks <- file.path(root, "masks")
   dir.create(images)
@@ -123,7 +125,8 @@ test_that("published Aerts extraction yields exactly its four selected features"
   output <- file.path(root, "output")
   result <- processx::run(python, c(file.path(python_dir, "dsimaging_extract.py"),
     "--input", root, "--output", output, "--settings",
-    dsImaging:::.get_profile_path(profile$name)), env = c(
+    settings), env = c(
+      DSHPC_CFG_SETTINGS_SHA256 = effective$effective_settings_hash,
       PYTHONPATH = paste(python_dir, Sys.getenv("PYTHONPATH"), sep = .Platform$path.sep),
       DSIMAGING_WORKER_CONTEXT_DIR = root, DSHPC_CFG_DATASET_ID = context_id,
       DSHPC_CFG_WORKER_CONTEXT = context_path,

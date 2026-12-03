@@ -520,27 +520,23 @@ test_that("versioned S3 source maps use isolated cache entries", {
 })
 
 test_that("PyRadiomics consumes exact source image and mask maps", {
-  python <- Sys.which("python3")
-  skip_if(!nzchar(python), "python3 is unavailable")
+  python <- Sys.getenv("DSIMAGING_TEST_PYTHON", "")
+  skip_if(!nzchar(python), "Set DSIMAGING_TEST_PYTHON to select the required radiomics integration environment")
   dependencies <- processx::run(python, c("-c", paste(
     "import yaml, numpy, SimpleITK, radiomics, pandas, pyarrow",
     sep = "\n")), error_on_status = FALSE)
-  skip_if(dependencies$status != 0L,
-          "PyRadiomics integration dependencies are unavailable")
+  expect_equal(dependencies$status, 0L, info = dependencies$stderr)
+  if (dependencies$status != 0L) stop("Configured radiomics dependencies are unavailable.")
 
   python_dir <- system.file("python", package = "dsImaging")
   if (!nzchar(python_dir)) {
     python_dir <- normalizePath(
       testthat::test_path("..", "..", "inst", "python"), mustWork = TRUE)
   }
-  profile <- system.file(
-    "profiles", "demo_ct_firstorder_v1.yaml", package = "dsImaging")
-  if (!nzchar(profile)) {
-    profile <- normalizePath(testthat::test_path(
-      "..", "..", "inst", "profiles", "demo_ct_firstorder_v1.yaml"),
-      mustWork = TRUE)
-  }
   root <- withr::local_tempdir()
+  effective <- dsImaging:::.effective_radiomics_profile(list(name = "demo_ct_firstorder_v1"))
+  profile <- file.path(root, "effective.json")
+  writeBin(charToRaw(effective$json), profile)
   images <- file.path(root, "images")
   masks <- file.path(root, "masks")
   dir.create(images)
@@ -598,6 +594,7 @@ test_that("PyRadiomics consumes exact source image and mask maps", {
     DSIMAGING_WORKER_CONTEXT_DIR = root,
     DSHPC_CFG_DATASET_ID = context_id,
     DSHPC_CFG_WORKER_CONTEXT = context_path,
+    DSHPC_CFG_SETTINGS_SHA256 = effective$effective_settings_hash,
     DSHPC_CFG_IMAGE_ASSET = "images",
     DSHPC_CFG_MASK_ASSET = "masks",
     DSHPC_INPUT_DIR = "")
