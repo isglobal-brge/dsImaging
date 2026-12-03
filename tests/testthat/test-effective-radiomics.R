@@ -164,3 +164,46 @@ test_that("profile parsing and snapshot failures do not expose administrator pat
   expect_identical(conditionMessage(error),
     "Effective radiomics profile could not be validated or persisted.")
 })
+
+test_that("container-only profile validation uses the prepared offline digest", {
+  path <- tempfile(fileext = ".json")
+  withr::defer(unlink(path))
+  writeLines('{"pyradiomics":{"setting":{},"imageType":{"Original":{}},"featureClass":{"firstorder":null}}}', path)
+  digest <- paste0("registry.test/radiomics@sha256:", strrep("a", 64))
+  receipt <- list(container = digest, container_runtime = "docker")
+  testthat::local_mocked_bindings(
+    .imaging_capability_receipt = function(...) receipt,
+    .imaging_capability_python = function(...) stop("Host Python must not be resolved"),
+    .package = "dsImaging")
+  invoked <- NULL
+  testthat::local_mocked_bindings(run = function(command, args, stdin,
+      timeout, ...) {
+    invoked <<- list(command = command, args = args, stdin = stdin, timeout = timeout)
+    list(status = 0L)
+  }, .package = "processx")
+  expect_invisible(dsImaging:::.validate_radiomics_settings_file(path))
+  expect_identical(invoked$command, "docker")
+  expect_true(all(c("--pull=never", "--network=none", "--read-only", "--interactive",
+    "--entrypoint", digest, "-B") %in% invoked$args))
+  expect_false(any(grepl(path, invoked$args, fixed = TRUE)))
+  expect_identical(invoked$stdin, path)
+  expect_identical(invoked$timeout, 30000)
+  receipt$container_runtime <- "podman"
+  expect_invisible(dsImaging:::.validate_radiomics_settings_file(path))
+  expect_identical(invoked$command, "podman")
+  receipt$container <- "registry.test/radiomics:latest"
+  expect_error(dsImaging:::.validate_radiomics_settings_file(path), "immutable container")
+})
+
+test_that("container schema failures have no host fallback and redact diagnostics", {
+  receipt <- list(container = paste0("registry.test/radiomics@sha256:", strrep("a", 64)),
+    container_runtime = "docker")
+  testthat::local_mocked_bindings(
+    .imaging_capability_receipt = function(...) receipt,
+    .imaging_capability_python = function(...) stop("Host Python must not be resolved"),
+    .package = "dsImaging")
+  testthat::local_mocked_bindings(run = function(...)
+    stop("Private container/runtime details"), .package = "processx")
+  expect_error(dsImaging:::.validate_radiomics_settings_file("unused.json"),
+    "Effective radiomics profile failed PyRadiomics schema validation.", fixed = TRUE)
+})

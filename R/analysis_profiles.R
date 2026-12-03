@@ -255,20 +255,41 @@ read_radiomics_profile <- function(profile_name) {
 }
 
 .validate_radiomics_settings_file <- function(path) {
-  python <- .imaging_capability_python("radiomics-cpu")
-  if (!requireNamespace("processx", quietly = TRUE) ||
-      !is.character(python) || length(python) != 1L || !file.exists(python)) {
+  if (!requireNamespace("processx", quietly = TRUE)) {
     stop("Radiomics schema validation requires the prepared radiomics-cpu capability.",
       call. = FALSE)
   }
-  result <- tryCatch(processx::run(python, c("-c", paste(
-    "import json, sys",
-    "from radiomics import featureextractor",
-    "with open(sys.argv[1]) as f: document = json.load(f)",
-    "featureextractor.RadiomicsFeatureExtractor(document['pyradiomics'])",
-    sep = "\n"), path), error_on_status = FALSE, timeout = 30000,
-    env = c(PYTHONDONTWRITEBYTECODE = "1")),
-    error = function(e) NULL)
+  receipt <- .imaging_capability_receipt("radiomics-cpu")
+  container <- receipt$container
+  code <- paste("import json, sys", "from radiomics import featureextractor",
+    "document = json.load(sys.stdin)",
+    "featureextractor.RadiomicsFeatureExtractor(document['pyradiomics'])", sep = "\n")
+  if (!is.null(container)) {
+    runtime <- receipt$container_runtime
+    if (!is.character(container) || length(container) != 1L || is.na(container) ||
+        !grepl("@sha256:[0-9a-f]{64}$", container) ||
+        !is.character(runtime) || length(runtime) != 1L || is.na(runtime) ||
+        !runtime %in% c("docker", "podman")) {
+      stop("Radiomics schema validation requires a prepared immutable container.",
+        call. = FALSE)
+    }
+    # Only scientific configuration is streamed on stdin. No host paths,
+    # patient data or credentials are mounted into this validation container.
+    command <- runtime
+    args <- c("run", "--rm", "--pull=never", "--network=none", "--read-only",
+      "--interactive", "--entrypoint", "python", container, "-B", "-c", code)
+  } else {
+    python <- .imaging_capability_python("radiomics-cpu")
+    if (!is.character(python) || length(python) != 1L || !file.exists(python)) {
+      stop("Radiomics schema validation requires the prepared radiomics-cpu capability.",
+        call. = FALSE)
+    }
+    command <- python
+    args <- c("-B", "-c", code)
+  }
+  result <- tryCatch(processx::run(command, args, stdin = path,
+    error_on_status = FALSE, timeout = 30000,
+    env = c(PYTHONDONTWRITEBYTECODE = "1")), error = function(e) NULL)
   if (is.null(result) || result$status != 0L) {
     stop("Effective radiomics profile failed PyRadiomics schema validation.",
       call. = FALSE)
