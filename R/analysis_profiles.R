@@ -41,13 +41,15 @@ list_imaging_radiomics_profiles <- function() {
     profiles <- c(profiles, sub("\\.yaml$", "", list.files(admin_dir, "\\.yaml$")))
   }
 
-  unique(profiles)
+  setdiff(unique(profiles), "voxel_map_firstorder_v1")
 }
 
 #' Get a radiomics profile path
 #' @keywords internal
 .get_profile_path <- function(profile_name) {
-  if (!grepl("^[a-zA-Z0-9_]+$", profile_name)) return(NULL)
+  if (!is.character(profile_name) || length(profile_name) != 1L ||
+      is.na(profile_name) || !grepl("^[a-zA-Z0-9_]+$", profile_name) ||
+      identical(profile_name, "voxel_map_firstorder_v1")) return(NULL)
 
   # Admin override
   admin_path <- file.path(.imaging_analysis_option("home", "/var/lib/dsimaging"),
@@ -90,4 +92,217 @@ list_radiomics_profiles <- function() {
 #' @export
 read_radiomics_profile <- function(profile_name) {
   read_imaging_radiomics_profile(profile_name)
+}
+
+# Canonical JSON uses sorted mapping keys and preserves sequence order, including
+# repeated voxel spacing values. Empty PyRadiomics option maps must remain {}.
+.radiomics_json_value <- function(value) {
+  if (is.null(value)) return("null")
+  if (is.list(value)) {
+    if (!is.null(names(value)) || length(value) == 0L) {
+      keys <- sort(names(value) %||% character(), method = "radix")
+      entries <- vapply(keys, function(key) paste0(
+        jsonlite::toJSON(key, auto_unbox = TRUE), ":",
+        .radiomics_json_value(value[[key]])), character(1))
+      return(paste0("{", paste(entries, collapse = ","), "}"))
+    }
+    return(paste0("[", paste(vapply(value, .radiomics_json_value,
+      character(1)), collapse = ","), "]"))
+  }
+  as.character(jsonlite::toJSON(value, auto_unbox = TRUE, digits = NA,
+    null = "null", na = "null"))
+}
+
+.radiomics_profile_document <- function(profile) {
+  path <- .get_profile_path(profile$name)
+  if (is.null(path)) stop("Unknown radiomics profile.", call. = FALSE)
+  if (file.info(path)$size > 1024^2) {
+    stop("Radiomics profile exceeds the configuration size limit.", call. = FALSE)
+  }
+  document <- yaml::read_yaml(path, eval.expr = FALSE)
+  if (!is.list(document) || is.null(names(document)) ||
+      anyDuplicated(names(document)) ||
+      any(!names(document) %in% c("setting", "imageType", "featureClass"))) {
+    stop("Unsupported radiomics profile document; voxel maps are unavailable.",
+      call. = FALSE)
+  }
+  for (field in c("setting", "imageType", "featureClass")) {
+    value <- document[[field]] %||% list()
+    if (!is.list(value) || (length(value) && is.null(names(value))) ||
+        anyDuplicated(names(value))) {
+      stop("Radiomics profile sections must be mappings.", call. = FALSE)
+    }
+    document[[field]] <- value
+  }
+  if (any(c("voxelBased", "kernelRadius") %in% names(document$setting))) {
+    stop("Voxel radiomics is unavailable in this release.", call. = FALSE)
+  }
+  setting_names <- c("bin_width" = "binWidth", "force2D" = "force2D",
+    "normalize" = "normalize")
+  for (field in names(setting_names)) {
+    if (!is.null(profile[[field]])) {
+      document$setting[[setting_names[[field]]]] <- profile[[field]]
+    }
+  }
+  if (!is.null(profile$bin_width)) document$setting$binCount <- NULL
+  if (!is.null(profile$resampled_spacing)) {
+    document$setting$resampledPixelSpacing <- as.list(as.numeric(strsplit(
+      profile$resampled_spacing, ",", fixed = TRUE)[[1L]]))
+  }
+  if (!is.null(profile$feature_classes)) {
+    keys <- strsplit(profile$feature_classes, ",", fixed = TRUE)[[1L]]
+    # Selecting a class enables all its features, as the public selector states.
+    document$featureClass <- stats::setNames(rep(list(NULL), length(keys)), keys)
+  }
+  if (!is.null(profile$image_types)) {
+    keys <- strsplit(profile$image_types, ",", fixed = TRUE)[[1L]]
+    # Preserve filter-specific parameters from the named base profile.
+    document$imageType <- stats::setNames(lapply(keys, function(key)
+      document$imageType[[key]] %||% list()), keys)
+  }
+  if (length(document$featureClass) == 0L || length(document$imageType) == 0L) {
+    stop("Radiomics profiles must explicitly select features and image types.",
+      call. = FALSE)
+  }
+  for (key in names(document$featureClass)) {
+    value <- document$featureClass[[key]]
+    if (!is.null(value)) {
+      if (!is.character(value) && !is.list(value)) {
+        stop("Radiomics feature selections must be sequences.", call. = FALSE)
+      }
+      document$featureClass[key] <- list(if (length(value))
+        as.list(unname(unlist(value, use.names = FALSE))) else NULL)
+    }
+  }
+  # These parameter schema fields are sequences even when they have one value.
+  sequences <- c("resampledPixelSpacing", "distances", "resegmentRange", "sigma")
+  normalize_settings <- function(settings) {
+    # R's YAML parser reads forms such as 1e-6 as text, while PyRadiomics' YAML
+    # parser reads them as numbers. Normalize using the parameter schema types.
+    integers <- c("minimumROIDimensions", "minimumROISize", "label",
+      "label_channel", "binCount", "padDistance", "force2Ddimension",
+      "start_level", "level", "lbp2DSamples", "lbp3DLevels",
+      "lbp3DIcosphereSubdivision", "voxelArrayShift", "gldm_a")
+    numbers <- c("geometryTolerance", "binWidth", "normalizeScale", "removeOutliers",
+      "lbp2DRadius", "lbp3DIcosphereRadius", integers)
+    for (field in intersect(names(settings), numbers)) {
+      if (!is.null(settings[[field]])) settings[[field]] <- .imaging_scalar_number(
+        settings[[field]], field, integer = field %in% integers)
+    }
+    for (field in intersect(names(settings), sequences)) {
+      if (!is.null(settings[[field]])) {
+        values <- suppressWarnings(as.numeric(unlist(settings[[field]])))
+        if (anyNA(values) || any(!is.finite(values))) {
+          stop("Radiomics numeric sequence is invalid.", call. = FALSE)
+        }
+        if (identical(field, "distances")) {
+          if (any(values != round(values))) stop("Radiomics distances must be integers.",
+            call. = FALSE)
+          values <- as.integer(values)
+        }
+        settings[[field]] <- as.list(unname(values))
+      }
+    }
+    settings
+  }
+  document$setting <- normalize_settings(document$setting)
+  for (key in names(document$imageType)) {
+    options <- document$imageType[[key]] %||% list()
+    if (!is.list(options) || (length(options) && is.null(names(options)))) {
+      stop("Radiomics image type options must be mappings.", call. = FALSE)
+    }
+    # An analyst override is authoritative across every enabled filter; a
+    # filter-local value in the base YAML cannot silently shadow that request.
+    for (field in names(setting_names)) {
+      if (!is.null(profile[[field]])) options[[setting_names[[field]]]] <- NULL
+    }
+    if (!is.null(profile$bin_width)) options$binCount <- NULL
+    if (!is.null(profile$resampled_spacing)) options$resampledPixelSpacing <- NULL
+    document$imageType[[key]] <- normalize_settings(options)
+  }
+  if ("LoG" %in% names(document$imageType) &&
+      is.null(document$imageType$LoG$sigma) && is.null(document$setting$sigma)) {
+    stop("LoG requires sigma values in the administrator profile.", call. = FALSE)
+  }
+  document
+}
+
+# Build once in R; at submission snapshot these exact canonical bytes. The
+# public digest binds scientific settings and the output feature selection, but
+# no site data, storage routes, model credentials or patient identifiers.
+.effective_radiomics_profile <- function(profile, snapshot = FALSE) {
+  profile <- .imaging_profile_spec(profile)
+  document <- list(schema_version = 1L,
+    pyradiomics = .radiomics_profile_document(profile),
+    selected_features = as.character(profile$selected_features %||% character()))
+  json <- paste0('{"schema_version":1,"pyradiomics":',
+    .radiomics_json_value(document$pyradiomics), ',"selected_features":',
+    jsonlite::toJSON(document$selected_features, auto_unbox = FALSE), "}")
+  hash <- digest::digest(charToRaw(json), algo = "sha256", serialize = FALSE)
+  path <- if (isTRUE(snapshot)) .snapshot_effective_radiomics(json, hash) else NULL
+  list(document = document, json = json, effective_settings_hash = hash,
+    settings_file = path)
+}
+
+.radiomics_snapshot_config <- function(effective) {
+  list(settings_file = effective$settings_file,
+    settings_sha256 = effective$effective_settings_hash)
+}
+
+.validate_radiomics_settings_file <- function(path) {
+  python <- .imaging_capability_python("radiomics-cpu")
+  if (!requireNamespace("processx", quietly = TRUE) ||
+      !is.character(python) || length(python) != 1L || !file.exists(python)) {
+    stop("Radiomics schema validation requires the prepared radiomics-cpu capability.",
+      call. = FALSE)
+  }
+  result <- processx::run(python, c("-c", paste(
+    "import json, sys",
+    "from radiomics import featureextractor",
+    "with open(sys.argv[1]) as f: document = json.load(f)",
+    "featureextractor.RadiomicsFeatureExtractor(document['pyradiomics'])",
+    sep = "\n"), path), error_on_status = FALSE, timeout = 30000)
+  if (result$status != 0L) {
+    stop("Effective radiomics profile failed PyRadiomics schema validation.",
+      call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+.snapshot_effective_radiomics <- function(json, hash) {
+  root <- file.path(.imaging_analysis_home(), "runtime", "effective-profiles")
+  if (.imaging_runner_path_is_symlink(root)) {
+    stop("Radiomics snapshot directory must not be a symbolic link.", call. = FALSE)
+  }
+  dir.create(root, recursive = TRUE, showWarnings = FALSE, mode = "0770")
+  path <- file.path(root, paste0(hash, ".json"))
+  if (file.exists(path)) {
+    .verify_radiomics_snapshot(list(settings_file = path, settings_sha256 = hash))
+    .validate_radiomics_settings_file(path)
+    return(path)
+  }
+  temporary <- tempfile(".profile-", tmpdir = root)
+  on.exit(unlink(temporary), add = TRUE)
+  writeBin(charToRaw(json), temporary)
+  .validate_radiomics_settings_file(temporary)
+  if (!Sys.chmod(temporary, "0440", use_umask = FALSE) ||
+      !file.rename(temporary, path)) {
+    stop("Cannot persist the effective radiomics profile.", call. = FALSE)
+  }
+  .verify_radiomics_snapshot(list(settings_file = path, settings_sha256 = hash))
+  path
+}
+
+.verify_radiomics_snapshot <- function(snapshot) {
+  path <- snapshot$settings_file
+  hash <- snapshot$settings_sha256
+  if (!is.character(path) || length(path) != 1L || is.na(path) ||
+      !is.character(hash) || length(hash) != 1L || is.na(hash) ||
+      !grepl("^[0-9a-f]{64}$", hash) ||
+      .imaging_runner_path_is_symlink(path) || !file.exists(path) ||
+      !identical(digest::digest(file = path, algo = "sha256"), hash)) {
+    stop("Generation processing profile no longer matches its snapshot.",
+      call. = FALSE)
+  }
+  invisible(hash)
 }

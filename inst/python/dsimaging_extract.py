@@ -5,6 +5,8 @@ Resolves collection assets only from the server-created worker context.
 """
 
 import argparse
+import hashlib
+import re
 import json
 import os
 import sys
@@ -42,11 +44,35 @@ def _find_mask_from_manifest(input_dir, sample_id):
     return None
 
 
-def _selected_features_from_env():
-    raw = os.environ.get("DSHPC_CFG_SELECTED_FEATURES", "")
-    if not raw:
-        return []
-    return [item.strip() for item in raw.split(",") if item.strip()]
+def load_effective_profile(settings_path, expected_sha256):
+    """Verify the submitted immutable bytes before PyRadiomics schema validation."""
+    if not settings_path or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256 or ""):
+        raise ValueError("An immutable effective profile and its checksum are required")
+    with open(settings_path, "rb") as handle:
+        payload = handle.read(1024 * 1024 + 1)
+    if len(payload) > 1024 * 1024:
+        raise ValueError("Effective radiomics profile exceeds its size limit")
+    if hashlib.sha256(payload).hexdigest() != expected_sha256:
+        raise ValueError("Effective radiomics profile checksum mismatch")
+    document = json.loads(payload)
+    if not isinstance(document, dict) or set(document) != {
+        "schema_version", "pyradiomics", "selected_features"
+    } or document["schema_version"] != 1:
+        raise ValueError("Unsupported effective radiomics profile schema")
+    parameters = document["pyradiomics"]
+    if not isinstance(parameters, dict) or set(parameters) != {
+        "setting", "imageType", "featureClass"
+    }:
+        raise ValueError("Unsupported PyRadiomics configuration")
+    if any(key in parameters["setting"] for key in ("voxelBased", "kernelRadius")):
+        raise ValueError("Voxel radiomics is unavailable")
+    selected = document["selected_features"]
+    if not isinstance(selected, list) or not all(isinstance(x, str) for x in selected):
+        raise ValueError("Invalid selected feature specification")
+    from radiomics import featureextractor
+    # This constructor uses the package's official pykwalify parameter schema.
+    extractor = featureextractor.RadiomicsFeatureExtractor(parameters)
+    return extractor, selected
 
 
 def _filter_selected_features(features, selected_features, sample_id):
@@ -119,15 +145,15 @@ def main():
         print("ERROR: No image-mask pairs found", file=sys.stderr)
         sys.exit(1)
 
-    from radiomics import featureextractor
     import pandas as pd
 
-    if args.settings and args.settings != "default" and os.path.exists(args.settings):
-        extractor = featureextractor.RadiomicsFeatureExtractor(args.settings)
-    else:
-        extractor = featureextractor.RadiomicsFeatureExtractor()
-
-    selected_features = _selected_features_from_env()
+    settings_sha256 = os.environ.get("DSHPC_CFG_SETTINGS_SHA256", "")
+    try:
+        extractor, selected_features = load_effective_profile(
+            args.settings, settings_sha256)
+    except Exception:
+        print("ERROR: Effective radiomics profile is unavailable or invalid", file=sys.stderr)
+        sys.exit(1)
     if selected_features:
         print(f"  Selected features: {', '.join(selected_features)}")
 
@@ -163,6 +189,7 @@ def main():
 
     summary = {"n_samples": len(results), "n_features": len(df.columns)-1,
                "format": "parquet", "columns": list(df.columns),
+               "effective_settings_hash": settings_sha256,
                "versions": package_versions([
                    "radiomics", "SimpleITK", "numpy", "pandas", "pyarrow"
                ])}

@@ -2,13 +2,15 @@
 % Please edit documentation in R/domain_workflows.R
 \name{imagingDescribeProfileDS}
 \alias{imagingDescribeProfileDS}
-\title{Describe a radiomics profile}
+\title{Describe effective radiomics settings without exposing administrator paths}
 \usage{
-imagingDescribeProfileDS(profile_name)
+imagingDescribeProfileDS(profile_name, profile_json = NULL)
 }
 \arguments{
 \item{profile_name}{Profile name.}
+
+\item{profile_json}{Optional B64/JSON profile specification with overrides.}
 }
 \description{
-Describe a radiomics profile
+Describe effective radiomics settings without exposing administrator paths
 }
