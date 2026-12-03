@@ -59,8 +59,10 @@ verify that hash before constructing the extractor. Public preflight fingerprint
 allow sites to compare scientific settings without disclosing source identities.
 See [effective radiomics settings](inst/doc/radiomics-settings.md).
 
-Six region-based profiles are supplied. The unsupported voxel profile and voxel
-parameters are removed. Aerts v2 selects Energy, Compactness2 and original plus
+Six region-based profiles and the reinstated voxel profile are supplied.
+[Voxel maps](inst/doc/voxel-maps.md) are configurable, source-aligned NIfTI assets
+that stay server-side; only frozen patient-gated ROI aggregates may leave.
+Aerts v2 selects Energy, Compactness2 and original plus
 wavelet-HLH GrayLevelNonUniformity. It is an extraction profile, not a fitted
 prognostic model or proof of historical reproduction. Names containing `ibsi` do
 not establish IBSI certification. Numerical tests compare independently configured

@@ -23,6 +23,15 @@ ID and derivation identity. This function is not a DataSHIELD method and rejects
 direct analyst calls. Its result includes private storage information and must
 never be returned by an aggregate method.
 
+Reinstated voxel radiomics produces `kind = "voxel_map_root"`. Its private
+`asset$voxel_manifest` names source-aligned NIfTI maps, each map's support mask,
+feature names, effective settings hash, source lineage and file digests.
+Reference resolution verifies the complete roster and every map checksum;
+the reference identity also binds that manifest. Consumers can select feature
+maps for habitat clustering or models without transferring pixels to analysts.
+Keep ROI measurements private and implement patient-level aggregate gates;
+the built-in frozen summary protocol is documented in [voxel maps](voxel-maps.md).
+
 The consumer verifies every staged object against its admitted size/hash, fetches
 its version when supplied, then resolves the reference again before accepting the
 result. It must keep execution in the approved site boundary and apply its own

@@ -24,9 +24,11 @@ timeout 300 Rscript tests/integration/foundation_study.R trusted /tmp/foundation
 timeout 300 Rscript tests/integration/foundation_study.R confidential /tmp/foundation-encrypted
 timeout 180 Rscript tests/integration/tampered_completion.R trusted /tmp/tamper-trusted
 timeout 180 Rscript tests/integration/tampered_completion.R confidential /tmp/tamper-encrypted
+timeout 300 Rscript tests/integration/voxel_study.R trusted /tmp/voxel-trusted
+timeout 300 Rscript tests/integration/voxel_study.R confidential /tmp/voxel-encrypted
 ```
 
-The three controller scripts are administrator/test infrastructure, not analyst
+The controller scripts are administrator/test infrastructure, not analyst
 API examples. `helpers.R` configures two independent DSLite stores, resource
 admission, preparation receipts, runner registries, ephemeral signing identities
 and dsHPC workers. `make_fixture.py` creates four radiomics cases or forty CT/seed
@@ -75,3 +77,23 @@ The stand-in is explicitly selected with `pai_ct_synthetic_v1`. Production
 `ds.imaging.foundation_model(conns)` defaults to `pai_ct_historical_a21` and
 requires the real pinned bundle/runtime. Real feature parity is a separate pod
 gate described in [../../pod/README.md](../../pod/README.md).
+
+`voxel_analyst.R` is the voxel-map analyst script: run `voxel_submit(conns)`,
+poll the returned run, then `voxel_complete(conns, run)` and
+`voxel_summary(conns)` after the administrator freezes `voxel_roi`. It uses only
+exported client APIs, tests that maps cannot be assigned as tables, and assigns
+an opaque reference for downstream server consumers. `voxel_study.R` separately
+prepares both sites, verifies private maps and signed acceptance, registers a
+small synthetic disclosure protocol, and checks recovery and no path/voxel leak.
+The small fixture deliberately sets the administrator minimum to 3; production
+defaults to 10 patients and always respects the current DataSHIELD floors.
+
+For numerical acceptance, set `DSIMAGING_TEST_PYTHON` and run the voxel testthat
+file. Optionally set `DSIMAGING_TEST_VOXEL_PUBLIC` to the administrator directory
+containing the official PyRadiomics v3.0.1 `lung1_image.nrrd` and `lung1_label.nrrd`.
+No test downloads data implicitly. Source: the project's `data/` directory,
+https://github.com/AIM-Harvard/pyradiomics/tree/v3.0.1/data (BSD-3-Clause repository).
+Keep the repository licence with a locally downloaded copy; do not put that
+patient-level sample into analyst results. The separate bounded
+`voxel_benchmark.py --python-dir inst/python --output sizing.json` measures
+synthetic CT resource use and records time-budget failures explicitly.

@@ -20,8 +20,13 @@
   document, validating with PyRadiomics, snapshotting immutable bytes at submission,
   verifying SHA-256 during execution, and recording the public settings hash in
   provenance. Administrator profile changes cannot alter already queued batches.
-* Remove the unsupported voxel profile and voxel parameters. Existing generations
-  lacking an effective snapshot must be drained or explicitly cancelled/resubmitted;
+* Reinstate the 0.6.1 voxel profile with real PyRadiomics voxel execution, sealed
+  settings, configurable kernels/batches/filters, administrator resource caps,
+  and private source-aligned NIfTI `voxel_map_root` assets. The version-1 reference
+  contract supports downstream server consumers; `imagingMapSummaryDS` releases
+  only administrator-frozen, patient-gated ROI summaries. No maps or individual
+  measurements leave the site. See `inst/doc/voxel-maps.md` for migration.
+  Existing generations lacking an effective snapshot must be drained or explicitly cancelled/resubmitted;
   their historical results cannot be certified by the new parity tests.
 * Installation validates only. Remove uv/Python/pip/apt downloads, global Rprofile
   writes and permission changes. Old skip-provision flags are unnecessary.

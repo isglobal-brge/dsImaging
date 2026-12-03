@@ -6,7 +6,7 @@ overrides, and writes canonical JSON containing `setting`, `imageType`,
 `featureClass` and the selected output features. It validates that document with
 the prepared PyRadiomics environment before submitting work. The runner verifies
 the SHA-256 of those exact bytes, validates the PyRadiomics schema again, and
-extracts scalar features from those settings. Missing or modified snapshots fail
+extracts scalar features or private voxel maps from those settings. Missing or modified snapshots fail
 closed; there is no fallback to PyRadiomics defaults.
 
 The public `effective_settings_hash` identifies scientific configuration only.
@@ -35,10 +35,13 @@ hash is stored in the generation, runner summary and published provenance.
 Administrator storage and permissions must retain these snapshots for queued or
 recoverable generations. These private files are not analyst downloads.
 
-The voxel-map profile and the `voxel_based` / `kernel_radius` request parameters
-were removed. Scalar tables cannot represent feature maps safely. The old
-profile did not execute voxel-based extraction, and this release makes no
-voxel-map capability claim.
+The voxel-map profile and `voxel_based` / `kernel_radius` parameters are
+reinstated. Schema 2 seals voxel execution, all four `voxelSetting` controls and
+the source-grid map contract. The old schema-1 scalar fingerprints remain
+unchanged. Explicit `parameters` mappings expose every official PyRadiomics
+setting, feature selection and image/filter option. `bin_count`, `masked_kernel`,
+`init_value` and `voxel_batch` are additional convenience overrides. Maps remain
+private assets; see [voxel maps](voxel-maps.md) for all defaults and privacy rules.
 
 Migration: resubmit unfinished pre-0.7 generations because they have no immutable
 effective snapshot. Existing completed assets remain readable but cannot be
