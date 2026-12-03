@@ -164,10 +164,10 @@ test_that("collection scans use snapshot IDs and persist the execution unit", {
   testthat::local_mocked_bindings(
     hpcSubmitInternal = function(spec_encoded, session_env = NULL,
                                  unit_selection = NULL,
-                                 tracking_id = NULL) {
+                                 tracking_id = NULL, ...) {
       submitted_units[[length(submitted_units) + 1L]] <<- unit_selection
       submitted_specs[[length(submitted_specs) + 1L]] <<-
-        dsImaging:::.dsr_decode(spec_encoded)
+        spec_encoded
       expect_identical(tracking_id,
         "trk_11111111-2222-4333-8444-555555555555")
       list(job_id = paste0("job_", length(submitted_units)))
@@ -191,10 +191,15 @@ test_that("collection scans use snapshot IDs and persist the execution unit", {
     scan$generation_id, dataset_id))
   expect_length(submitted_units, length(ids))
   for (submitted in submitted_specs) {
-    config <- Filter(function(step) identical(step$type, "extract"),
-      submitted$steps)[[1L]]$config
-    expect_identical(config$settings_file, contract$profile_snapshot$settings_file)
-    expect_identical(config$settings_sha256, contract$profile_snapshot$settings_sha256)
+    step <- Filter(function(step) identical(step$runner, "pyradiomics_extract"),
+      submitted$steps)[[1L]]
+    staged <- withr::local_tempdir()
+    utils::untar(step$artifacts$cohort$path, exdir = staged)
+    payload <- jsonlite::fromJSON(file.path(staged, "context.json"), simplifyVector = FALSE)
+    expect_identical(payload$config$settings_sha256, contract$profile_snapshot$settings_sha256)
+    snapshot <- file.path(staged, sub("^@bundle/", "", payload$config$settings_file))
+    expect_identical(digest::digest(file = snapshot, algo = "sha256"),
+      contract$profile_snapshot$settings_sha256)
   }
   expect_true(all(vapply(submitted_units, identical, logical(1),
     unit_selection)))

@@ -64,9 +64,9 @@ test_that("runner registration pins environment paths for detached workers", {
     dshpc_home, "runners", "pyradiomics_extract.yml"))
 
   expect_identical(
-    runner$python, file.path(venv_root, "radiomics", "bin", "python"))
-  expect_identical(
-    runner$env$DSIMAGING_CREDENTIALS_PATH, credentials_path)
+    runner$command, file.path(venv_root, "radiomics", "bin", "python"))
+  expect_identical(runner$protocol, "request_v1")
+  expect_null(runner$env$DSIMAGING_CREDENTIALS_PATH)
 })
 
 test_that("runner health includes clinical imaging analysis runners", {
@@ -115,14 +115,12 @@ test_that("radiomics runners declare scheduler resources", {
   expect_equal(qc$resources$max_concurrent, 4L)
   expect_equal(rt$resources$concurrency_group, "imaging_rt")
   expect_equal(embeddings$resources$optional_gpus, 1L)
-  expect_true("DSIMAGING_WORKER_CONTEXT_DIR" %in% names(pyradiomics$env))
-  expect_true("DSIMAGING_CREDENTIALS_PATH" %in% names(pyradiomics$env))
+  expect_false("DSIMAGING_WORKER_CONTEXT_DIR" %in% names(pyradiomics$env))
+  expect_false("DSIMAGING_CREDENTIALS_PATH" %in% names(pyradiomics$env))
   expect_false(any(c("DSIMAGING_ASSET_DB", "DSIMAGING_REGISTRY_PATH") %in%
                    names(pyradiomics$env)))
-  expect_identical(lungmask$env$DSIMAGING_MODELS,
-    file.path(imaging_home, "models"))
-  expect_identical(lungmask$env$DSIMAGING_MODEL_REGISTRY,
-    file.path(imaging_home, "models", "registry"))
+  expect_null(lungmask$env$DSIMAGING_MODELS)
+  expect_null(lungmask$env$DSIMAGING_MODEL_REGISTRY)
   for (name in c("totalsegmentator_infer", "nnunetv2_predict", "monai_bundle_infer")) {
     model_runner <- yaml::read_yaml(file.path(home, "runners", paste0(name, ".yml")))
     expect_identical(model_runner$env$DSIMAGING_MODELS, lungmask$env$DSIMAGING_MODELS)
@@ -198,7 +196,7 @@ test_that("container metadata is bound to the prepared capability receipt", {
   expect_equal(runner$container$pull, "never")
   expect_equal(runner$container$command, "python")
   expect_equal(runner$container$args_template[[1]], "-m")
-  expect_equal(runner$container$args_template[[2]], "dsimaging_extract")
+  expect_equal(runner$container$args_template[[2]], "dsimaging_request")
 })
 
 test_that("legacy container overrides cannot bypass runtime attestation", {

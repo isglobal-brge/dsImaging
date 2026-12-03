@@ -145,7 +145,7 @@ test_that("direct workflows submit one idempotent primary under a logical root",
                                  unit_selection = NULL, tracking_id = NULL,
                                  tracking_role = NULL,
                                  tracking_finalize = FALSE) {
-      observed <<- list(spec = dsImaging:::.dsr_decode(spec_encoded),
+      observed <<- list(spec = spec_encoded,
         session_env = session_env, tracking_id = tracking_id,
         tracking_role = tracking_role,
         tracking_finalize = tracking_finalize)
@@ -178,11 +178,11 @@ test_that("runtime identity scopes capabilities and binds the derivation", {
   seals <- list(`radiomics-cpu` = strrep("a", 64),
                 `segmentation-gpu` = strrep("b", 64))
   testthat::local_mocked_bindings(
+    .ensure_imaging_compute = function(...) invisible(TRUE),
     .imaging_capability_identity = function(capability) seals[[capability]],
-    .imaging_hpc = function(operation, ...) {
-      if (operation == "runtime_revision") return(strrep("f", 64))
-      stop("Unexpected compute operation")
-    }, .package = "dsImaging")
+    .package = "dsImaging")
+  testthat::local_mocked_bindings(
+    hpcRuntimeIdentityInternal = function(...) strrep("f", 64), .package = "dsHPC")
   first <- dsImaging:::.imaging_runtime_identity(capabilities = "radiomics-cpu")
   seals$`segmentation-gpu` <- strrep("c", 64)
   expect_identical(dsImaging:::.imaging_runtime_identity(capabilities = "radiomics-cpu"), first)

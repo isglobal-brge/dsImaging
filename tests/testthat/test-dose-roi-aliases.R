@@ -28,15 +28,12 @@ test_that("dose ROI aliases cannot repeat a resolved mask and voxel value", {
   registered <- 0L
   submitted <- NULL
   # Keep runtime preparation separate from this catalog/configuration test.
+  testthat::local_mocked_bindings(hpcUnitSelectionInternal = function(...) NULL, .package = "dsHPC")
   testthat::local_mocked_bindings(
     .authorized_imaging_dataset = function(...) authorized,
     .imaging_require_capability = function(...) invisible(TRUE),
     .imaging_require_segmenter = function(...) invisible(TRUE),
     .imaging_runtime_identity = function(...) strrep("c", 64),
-    .imaging_hpc = function(operation, ...) {
-      expect_identical(operation, "hpcUnitSelectionInternal")
-      NULL
-    },
     .imaging_worker_collection_map = function(...) list(records_by_asset = records),
     find_asset_by_hash = function(...) NULL,
     .register_imaging_worker_context = function(...) {

@@ -162,14 +162,11 @@ test_that("DataSHIELD clinical workflows bind exact assets to an authorized hand
   submitted <- list()
   # This fixture checks asset association, independently of optional runtime
   # preparation. The real readiness gate is exercised in the next test.
+  testthat::local_mocked_bindings(hpcUnitSelectionInternal = function(...) list(), .package = "dsHPC")
   testthat::local_mocked_bindings(
     .imaging_require_capability = function(...) invisible(TRUE),
     .imaging_require_segmenter = function(...) invisible(TRUE),
     .imaging_runtime_identity = function(...) strrep("a", 64),
-    .imaging_hpc = function(operation, ...) {
-      expect_identical(operation, "hpcUnitSelectionInternal")
-      list()
-    },
     find_asset_by_hash = function(...) NULL,
     .content_hash_for_resource = function(...) NULL,
     .imaging_submit_job = function(job, ...) {
@@ -223,11 +220,11 @@ test_that("unprepared workflows fail before compute or worker state is created",
   assign("res", ImagingDatasetResourceClient$new(resource), session)
   assign("img", eval(quote(imagingInitDS("res")), session), session)
   reached <- c(compute = 0L, context = 0L, submit = 0L)
+  testthat::local_mocked_bindings(hpcUnitSelectionInternal = function(...) {
+    reached[["compute"]] <<- reached[["compute"]] + 1L
+    stop("Unexpected compute access.")
+  }, .package = "dsHPC")
   testthat::local_mocked_bindings(
-    .imaging_hpc = function(...) {
-      reached[["compute"]] <<- reached[["compute"]] + 1L
-      stop("Unexpected compute access.")
-    },
     .register_imaging_worker_context = function(...) {
       reached[["context"]] <<- reached[["context"]] + 1L
       stop("Unexpected worker context registration.")
