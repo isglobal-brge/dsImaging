@@ -603,6 +603,8 @@
   mask_hashes <- .generation_mask_hashes(spec,
     .existing_mask_hashes(resolved, manifest, segmenter))
   seg_runner <- switch(segmenter$provider,
+    totalsegmentator_v1 = "totalsegmentator_v1_infer",
+    totalsegmentator_v1_infer = "totalsegmentator_v1_infer",
     existing_mask_asset = NULL,
     totalsegmentator = "totalsegmentator_infer",
     totalsegmentator_infer = "totalsegmentator_infer",

@@ -1,5 +1,13 @@
 # Plug-and-play patient tables (development 0.7.0, 2026-12-03)
 
+* Add independent pinned LungMask R231 and TotalSegmentator v1 capabilities,
+  without changing the existing TotalSegmentator 2.4.0 runner. Label mappings,
+  missing-reference rules, organ averaging and HD95 conventions are explicit.
+* Add administrator IBSI digital-phantom and RIDER paired-scan controls, sample
+  parity checks and bounded pod scripts. Fix RTSTRUCT rasterization in physical
+  coordinates, including rectangular/rotated images; rederive old masks when
+  affected by the previous x/y transpose. No new statistical release API.
+
 * Assign radiomics, 4096-dimensional foundation embeddings/frozen risk,
   segmentation Dice/HD95, and voxel ROI measurements as ordinary patient-level
   data frames with the patient join key. Repeated scans have an explicit rule.

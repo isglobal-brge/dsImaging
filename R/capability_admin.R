@@ -2,7 +2,7 @@
 # from AggregateMethods/AssignMethods: analysts may discover but never prepare.
 
 .imaging_capability_ids <- c("radiomics-cpu", "segmentation-cpu",
-  "segmentation-gpu", "foundation-model")
+  "segmentation-gpu", "segmentation-lungmask", "segmentation-totalseg-v1", "foundation-model")
 
 .imaging_capability_id <- function(capability) {
   if (!is.character(capability) || length(capability) != 1L ||
@@ -136,6 +136,8 @@
   if (!is.null(receipt$python)) return(as.character(receipt$python))
   framework <- switch(capability, `radiomics-cpu` = "radiomics",
     `segmentation-cpu` = "segmentation-cpu", `segmentation-gpu` = "segmentation-gpu",
+    `segmentation-lungmask` = "segmentation-lungmask",
+    `segmentation-totalseg-v1` = "segmentation-totalseg-v1",
     "foundation-model")
   file.path(.imaging_analysis_option("venv_root", "/var/lib/dsimaging/venvs"), framework, "bin", "python")
 }
@@ -156,6 +158,17 @@
 
 .imaging_capabilities_for_runner <- function(runner) {
   if (runner == "ct_lung_threshold") return("segmentation-cpu")
+  if (runner == "totalsegmentator_v1_infer") return("segmentation-totalseg-v1")
+  if (runner == "lungmask_infer") {
+    dedicated <- .imaging_capability_receipt("segmentation-lungmask")
+    if (isTRUE(dedicated$enabled)) return("segmentation-lungmask")
+    # Existing custom installations keep their selected CPU/GPU route.
+    legacy <- .imaging_capability_receipt("segmentation-gpu")
+    if (isTRUE(legacy$enabled) && runner %in% unlist(legacy$runners)) return("segmentation-gpu")
+    legacy <- .imaging_capability_receipt("segmentation-cpu")
+    if (isTRUE(legacy$enabled) && runner %in% unlist(legacy$runners)) return("segmentation-cpu")
+    return("segmentation-lungmask")
+  }
   if (runner %in% c("lungmask_infer", "totalsegmentator_infer", "nnunetv2_predict", "monai_bundle_infer")) {
     gpu <- .imaging_capability_receipt("segmentation-gpu")
     if (isTRUE(gpu$enabled) && runner %in% unlist(gpu$runners)) return("segmentation-gpu")
@@ -169,6 +182,7 @@
   provider <- segmenter$provider %||% "existing_mask_asset"
   if (provider == "existing_mask_asset") return(character())
   runner <- switch(provider, lungmask = "lungmask_infer", monai = "monai_bundle_infer",
+    totalsegmentator_v1 = "totalsegmentator_v1_infer",
     nnunetv2 = "nnunetv2_predict", totalsegmentator = "totalsegmentator_infer", provider)
   .imaging_capabilities_for_runner(runner)
 }
@@ -178,10 +192,12 @@
   if (!length(ids)) return(invisible(TRUE))
   provider <- segmenter$provider
   runner <- switch(provider, lungmask = "lungmask_infer", monai = "monai_bundle_infer",
+    totalsegmentator_v1 = "totalsegmentator_v1_infer",
     nnunetv2 = "nnunetv2_predict", totalsegmentator = "totalsegmentator_infer", provider)
   .imaging_require_capability(ids, runner)
   if (identical(runner, "ct_lung_threshold")) return(invisible(TRUE))
   provider <- switch(runner, lungmask_infer = "lungmask", monai_bundle_infer = "monai",
+    totalsegmentator_v1_infer = "totalsegmentator_v1",
     nnunetv2_predict = "nnunetv2", totalsegmentator_infer = "totalsegmentator")
   task <- segmenter$bundle_name %||% segmenter$model_name %||% segmenter$task %||% "total"
   model <- .imaging_capability_receipt(ids)$model
@@ -223,7 +239,7 @@
     inspect <- .imaging_run_admin(container_runtime, c("image", "inspect", container))
     if (inspect$status != 0L) stop("Pinned container is not installed locally; prepare never pulls images.", call. = FALSE)
     result <- .imaging_run_admin(container_runtime, c("run", "--rm", "--pull=never", "--network=none",
-      if (identical(config$variant$torch_variant, "cuda12.4")) c("--gpus", "all"),
+      if (startsWith(config$variant$torch_variant %||% "", "cuda")) c("--gpus", "all"),
       "-v", paste0(dirname(script), ":/dsimaging-scripts:ro"),
       "-v", paste0(directory, ":/dsimaging-doctor:rw"), container,
       "python", "/dsimaging-scripts/dsimaging_capability_probe.py",
@@ -269,7 +285,8 @@
 #' downloads occur unless provision_model is explicitly requested. This function
 #' is never registered as a DataSHIELD method.
 #'
-#' @param capability One of radiomics-cpu, segmentation-cpu, segmentation-gpu.
+#' @param capability Capability ID returned by doctor(), such as radiomics-cpu,
+#'   segmentation-lungmask or segmentation-totalseg-v1.
 #' @param python Existing interpreter; with install=TRUE, the CPython 3.11 base.
 #' @param library New virtual environment directory for install=TRUE.
 #' @param install Explicitly install packages from wheelhouse. Default FALSE.
@@ -277,7 +294,7 @@
 #' @param variant Manifest variant; default is the manifest default.
 #' @param container Optional locally installed image with immutable sha256 digest.
 #' @param container_runtime docker or podman; validation never pulls.
-#' @param enable Enable a successfully validated host runtime. Default FALSE.
+#' @param enable Enable a successfully validated host runtime. Default TRUE.
 #'   Standalone runner containers remain disabled on the current dsHPC adapter.
 #' @param model Optional list(provider, task) identifying a verified local model.
 #' @param provision_model Explicitly install that model from its pinned recipe.
@@ -328,6 +345,13 @@ prepare <- function(capability, python = NULL, library = NULL, install = FALSE,
       identical(model_receipt$task, "pai-ct-v1") &&
       identical(model_receipt$upstream_version, "0.0.1a21") &&
       identical(probe$identity$packages$monai$version, "1.4.0")
+  } else if (identical(capability, "segmentation-lungmask")) {
+    identical(model_receipt$provider, "lungmask") &&
+      identical(model_receipt$upstream_version, probe$identity$packages$lungmask$version)
+  } else if (identical(capability, "segmentation-totalseg-v1")) {
+    identical(model_receipt$provider, "totalsegmentator_v1") &&
+      identical(model_receipt$task, "total") &&
+      identical(model_receipt$upstream_version, probe$identity$packages$totalsegmentator$version)
   } else identical(model_receipt$provider, "monai") &&
     identical(model_receipt$upstream_version, probe$identity$packages$monai$version)
   if (!is.null(model_receipt) && (!isTRUE(config$variant$requires_model) || !model_matches))
@@ -390,7 +414,7 @@ doctor <- function(capability = NULL, validate = FALSE, details = FALSE) {
   registry <- .model_registry_path()
   if (!dir.exists(registry) || .imaging_runner_path_is_symlink(registry)) return(empty)
   rows <- list()
-  for (provider in c("lungmask", "monai", "nnunetv2", "totalsegmentator")) {
+  for (provider in c("lungmask", "monai", "nnunetv2", "totalsegmentator", "totalsegmentator_v1")) {
     directory <- file.path(registry, provider)
     if (!dir.exists(directory) || .imaging_runner_path_is_symlink(directory)) next
     for (record in list.files(directory, pattern = "[.]json$", full.names = TRUE)) {

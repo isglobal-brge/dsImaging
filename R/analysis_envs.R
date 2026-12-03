@@ -6,7 +6,8 @@
 #' @export
 list_imaging_analysis_envs <- function() {
   rows <- doctor()
-  rows$framework <- c("radiomics", "segmentation_cpu", "segmentation_gpu", "foundation_model")
+  rows$framework <- ifelse(rows$id == "radiomics-cpu", "radiomics",
+    chartr("-", "_", rows$id))
   rows$python <- vapply(rows$id, .imaging_capability_python, character(1))
   rows
 }
@@ -26,7 +27,7 @@ list_radiomics_envs <- function() list_imaging_analysis_envs()
 .imaging_runner_health <- function() {
   home <- .imaging_compute_home()
   expected <- c("pyradiomics_extract", "lungmask_infer", "ct_lung_threshold",
-    "totalsegmentator_infer", "nnunetv2_predict", "monai_bundle_infer",
+    "totalsegmentator_infer", "totalsegmentator_v1_infer", "nnunetv2_predict", "monai_bundle_infer",
     "dicom_convert", "dsimaging_image_preprocess", "mask_ops", "imaging_qc_metrics",
     "rt_convert", "rt_dose_plan", "imaging_qc_visuals", "image_spatial", "wsi_tile",
     "image_embeddings", "foundation_model")

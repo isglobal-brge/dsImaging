@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "provider": "lungmask",
+  "task": "R231",
+  "upstream_version": "0.2.20",
+  "source_url": "https://github.com/JoHof/lungmask/tree/0653c7019200eb27253c540f731583466fc3c304",
+  "licence": "Code at v0.2.20: Apache-2.0; original paper states GPL-3.0 for code and models. Historical checkpoint has no separately verified embedded licence; preserve both notices.",
+  "download_date": "2026-12-03",
+  "runtime": {"model_path": "unet_r231-d5d2fc3d.pth"},
+  "files": [
+    {
+      "path": "unet_r231-d5d2fc3d.pth",
+      "url": "https://github.com/JoHof/lungmask/releases/download/v0.0/unet_r231-d5d2fc3d.pth",
+      "source_url": "https://github.com/JoHof/lungmask/releases/tag/v0.0",
+      "size": 124340403,
+      "sha256": "d5d2fc3df432115933491f115b283e94d1f5c841c0e82f6e7bd2d65d3ccde69f"
+    }
+  ]
+}

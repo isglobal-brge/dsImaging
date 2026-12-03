@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "version": "0.7.0",
+  "provider_abi": "dsImaging-capability-1",
+  "core_abi": "dsImaging-reference-1",
+  "platforms": [
+    "linux-x86_64"
+  ],
+  "python": "3.11",
+  "disclosure": "Only opaque server-side assets and gated summaries; no images or individual rows.",
+  "model_recipe_contract": "dsImaging-model-bundle-1",
+  "container_policy": "Administrator supplied image@sha256 digest; no implicit pull; same offline smoke test required.",
+  "id": "segmentation-totalseg-v1",
+  "reserved": false,
+  "default_variant": "v1-cpu",
+  "variants": [
+    {
+      "id": "v1-cpu",
+      "lock": "locks/segmentation-totalseg-v1-cpu.txt",
+      "inventory": "locks/segmentation-totalseg-v1-cpu.json",
+      "runners": [
+        "totalsegmentator_v1_infer"
+      ],
+      "scripts": [
+        "dsimaging_model_bundles.py",
+        "dsimaging_seg_totalseg_v1.py",
+        "dsimaging_utils.py",
+        "dsimaging_request.py",
+        "sitecustomize.py"
+      ],
+      "smoke": "totalseg-v1-nifti-v1",
+      "torch_variant": "cpu",
+      "requires_model": true,
+      "resources": {
+        "cpu_slots": 4,
+        "memory_mb": 16384,
+        "gpus": 0
+      }
+    },
+    {
+      "id": "v1-cuda124",
+      "lock": "locks/segmentation-totalseg-v1-cuda124.txt",
+      "inventory": "locks/segmentation-totalseg-v1-cuda124.json",
+      "runners": [
+        "totalsegmentator_v1_infer"
+      ],
+      "scripts": [
+        "dsimaging_model_bundles.py",
+        "dsimaging_seg_totalseg_v1.py",
+        "dsimaging_utils.py",
+        "dsimaging_request.py",
+        "sitecustomize.py"
+      ],
+      "smoke": "totalseg-v1-nifti-v1",
+      "torch_variant": "cuda12.4",
+      "requires_model": true,
+      "resources": {
+        "cpu_slots": 4,
+        "memory_mb": 16384,
+        "gpus": 1
+      }
+    }
+  ],
+  "model_recipes": "totalsegmentator-v1-model.json"
+}

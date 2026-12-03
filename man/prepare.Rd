@@ -19,7 +19,8 @@ prepare(
 )
 }
 \arguments{
-\item{capability}{One of radiomics-cpu, segmentation-cpu, segmentation-gpu.}
+\item{capability}{Capability ID returned by doctor(), such as radiomics-cpu,
+segmentation-lungmask or segmentation-totalseg-v1.}
 
 \item{python}{Existing interpreter; with install=TRUE, the CPython 3.11 base.}
 
@@ -35,7 +36,7 @@ prepare(
 
 \item{container_runtime}{docker or podman; validation never pulls.}
 
-\item{enable}{Enable a successfully validated host runtime. Default FALSE.
+\item{enable}{Enable a successfully validated host runtime. Default TRUE.
 Standalone runner containers remain disabled on the current dsHPC adapter.}
 
 \item{model}{Optional list(provider, task) identifying a verified local model.}

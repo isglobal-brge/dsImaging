@@ -24,9 +24,10 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-PROVIDERS = ("lungmask", "totalsegmentator", "nnunetv2", "monai", "fmcib")
+PROVIDERS = ("lungmask", "totalsegmentator", "totalsegmentator_v1", "nnunetv2", "monai", "fmcib")
 DISTRIBUTIONS = {name: name for name in PROVIDERS}
 DISTRIBUTIONS["totalsegmentator"] = "TotalSegmentator"
+DISTRIBUTIONS["totalsegmentator_v1"] = "TotalSegmentator"
 DISTRIBUTIONS["fmcib"] = "monai"
 
 # Audited against upstream v2.4.0 python_api.py, libs.py and nnunet.py:
@@ -67,6 +68,18 @@ TS_TASK_MODELS = {
     "head_glands_cavities": (775, 298), "headneck_bones_vessels": (776, 298),
     "head_muscles": (777, 298), "headneck_muscles": (778, 779, 298),
 }
+
+# Historical 1.5-mm v1 pipeline, audited at upstream commit
+# 951f07b9721404f5a4306236358d1d7cab1e3610. This separate provider uses
+# nnU-Net v1 layouts and cannot accidentally resolve v2 checkpoints.
+TS_V1_MODELS = {
+    251: "Task251_TotalSegmentator_part1_organs_1139subj",
+    252: "Task252_TotalSegmentator_part2_vertebrae_1139subj",
+    253: "Task253_TotalSegmentator_part3_cardiac_1139subj",
+    254: "Task254_TotalSegmentator_part4_muscles_1139subj",
+    255: "Task255_TotalSegmentator_part5_ribs_1139subj",
+}
+TS_V1_TRAINER = "nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1"
 
 
 class ModelBundleError(RuntimeError):
@@ -231,6 +244,19 @@ def _closure(manifest, files):
             raise ModelBundleError("MONAI bundle must declare every weight file")
         required.extend(_relative(name) for name in weights)
         monai_weight_bindings(runtime)
+    elif provider == "totalsegmentator_v1":
+        if manifest["upstream_version"] != "1.5.7" or task != "total":
+            raise ModelBundleError("Unaudited TotalSegmentator v1 version/task")
+        if runtime.get("resolution_mm") != 1.5 or runtime.get("folds") != [0]:
+            raise ModelBundleError("TotalSegmentator v1 requires 1.5-mm models and fold 0")
+        if runtime.get("models") != list(TS_V1_MODELS):
+            raise ModelBundleError("TotalSegmentator v1 requires all five model parts")
+        weights = _relative(runtime.get("weights_path"))
+        for folder in TS_V1_MODELS.values():
+            prefix = weights + "/nnUNet/3d_fullres/" + folder + "/" + TS_V1_TRAINER
+            required.extend(prefix + "/" + name for name in (
+                "plans.pkl", "fold_0/model_final_checkpoint.model",
+                "fold_0/model_final_checkpoint.model.pkl"))
     elif provider == "totalsegmentator":
         if manifest["upstream_version"] != "2.4.0" or task not in TS_TASK_MODELS:
             raise ModelBundleError("Unaudited TotalSegmentator version/task dependency closure")
@@ -524,7 +550,7 @@ def install_offline_guard():
     os.environ["PYTHONPATH"] = os.pathsep.join([scripts] + [p for p in paths if p and p != scripts])
 
     verified_files = set(json.loads(os.environ.get("DSIMAGING_VERIFIED_MODEL_FILES", "[]")))
-    checkpoint_suffixes = (".pth", ".pt", ".bin", ".ckpt", ".onnx", ".safetensors", ".h5", ".hdf5", ".npz")
+    checkpoint_suffixes = (".pth", ".pt", ".bin", ".ckpt", ".onnx", ".safetensors", ".h5", ".hdf5", ".npz", ".model")
 
     def audit(event, args):
         if event == "open" and verified_files and isinstance(args[0], (str, bytes)):
@@ -553,11 +579,14 @@ def prepare_inference(provider, task):
         for item in bundle["manifest"]["files"]])
     install_offline_guard()
     runtime = bundle["manifest"]["runtime"]
-    if provider == "totalsegmentator":
+    if provider in ("totalsegmentator", "totalsegmentator_v1"):
         weights = str(_path(bundle["path"], runtime["weights_path"]))
         os.environ["TOTALSEG_WEIGHTS_PATH"] = weights
         for name in ("nnUNet_results", "nnUNet_raw", "nnUNet_preprocessed"):
             os.environ[name] = weights
+        if provider == "totalsegmentator_v1":
+            os.environ["RESULTS_FOLDER"] = weights
+            os.environ["nnUNet_raw_data_base"] = weights
     elif provider == "nnunetv2":
         for name in ("nnUNet_results", "nnUNet_raw", "nnUNet_preprocessed"):
             os.environ[name] = bundle["path"]
@@ -611,8 +640,9 @@ def disable_provider_downloads(bundle):
             for name in names:
                 if hasattr(module, name):
                     setattr(module, name, forbidden)
-    if bundle["provider"] == "totalsegmentator":
-        allowed = set(TS_TASK_MODELS[bundle["task"]])
+    if bundle["provider"] in ("totalsegmentator", "totalsegmentator_v1"):
+        allowed = (set(TS_V1_MODELS) if bundle["provider"] == "totalsegmentator_v1"
+                   else set(TS_TASK_MODELS[bundle["task"]]))
 
         def verified_weights(task_id, *args, **kwargs):
             if task_id not in allowed:
@@ -631,6 +661,11 @@ def disable_provider_downloads(bundle):
             module = sys.modules.get(module_name)
             if module is not None:
                 module.send_usage_stats = lambda *args, **kwargs: None
+                if bundle["provider"] == "totalsegmentator_v1":
+                    # v1 ignores TOTALSEG_HOME_DIR. Avoid modifying HOME or its
+                    # configuration by disabling only usage-counter side effects.
+                    module.setup_totalseg = lambda *args, **kwargs: {"send_usage_stats": False}
+                    module.increase_prediction_counter = lambda *args, **kwargs: None
 
 
 def main():

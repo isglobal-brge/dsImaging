@@ -4,6 +4,8 @@ test_that("radiomics envs are listed", {
   expect_true(nrow(envs) >= 4)
   expect_true("radiomics" %in% envs$framework)
   expect_true("segmentation_cpu" %in% envs$framework)
+  expect_identical(envs$framework[match("segmentation-lungmask", envs$id)], "segmentation_lungmask")
+  expect_identical(envs$framework[match("segmentation-totalseg-v1", envs$id)], "segmentation_totalseg_v1")
   expect_true(all(c("configured", "installed", "validated", "enabled", "model_ready") %in% names(envs)))
 })
 

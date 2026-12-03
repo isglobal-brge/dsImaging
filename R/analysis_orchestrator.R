@@ -416,6 +416,8 @@
   # Map segmenter to runner. Accept both short forms (e.g. "lungmask") and
   # canonical runner names (e.g. "lungmask_infer") from ds.imaging.segmenter.*.
   seg_runner <- switch(segmenter$provider,
+    totalsegmentator_v1 = "totalsegmentator_v1_infer",
+    totalsegmentator_v1_infer = "totalsegmentator_v1_infer",
     existing_mask_asset = NULL,
     totalsegmentator = "totalsegmentator_infer",
     totalsegmentator_infer = "totalsegmentator_infer",

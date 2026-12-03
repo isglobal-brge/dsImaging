@@ -4,15 +4,13 @@
 import argparse
 import os
 import re
-import shutil
 import sys
-import tempfile
 
 from dsimaging_utils import (
     cfg, cfg_list, mapped_sample_files, mapped_sample_groups, package_versions,
     sample_token, write_collection_output_manifest, write_json,
 )
-from dsimaging_dicom import read_object, read_series, seg_mask, series_image, validate_rtstruct
+from dsimaging_dicom import read_object, read_series, seg_mask, series_image, validate_rtstruct, rtstruct_mask
 
 
 def main():
@@ -47,25 +45,14 @@ def main():
             if str(rt.Modality) == "SEG":
                 image = sitk.GetImageFromArray(seg_mask(rt, objects, selected, segment_numbers))
             elif str(rt.Modality) == "RTSTRUCT" and not segment_numbers:
-                from rt_utils import RTStructBuilder
                 names = validate_rtstruct(rt, objects)
                 rois = selected or names
                 if not set(rois).issubset(names):
                     raise RuntimeError("A selected RTSTRUCT ROI is unavailable")
-                # rt-utils takes a directory: isolate only the already verified series.
-                with tempfile.TemporaryDirectory(prefix=".rt-series-", dir=args.output) as stage:
-                    for index, path in enumerate(paths):
-                        shutil.copyfile(path, os.path.join(stage, f"{index:06d}.dcm"))
-                    structure = RTStructBuilder.create_from(stage, structures[sid])
-                    union = None
-                    for roi in rois:
-                        mask = np.asarray(structure.get_roi_mask_by_name(roi), dtype=bool)
-                        if mask.shape != (int(objects[0].Columns), int(objects[0].Rows), len(paths)):
-                            raise RuntimeError("RTSTRUCT rasterization geometry is invalid")
-                        union = mask if union is None else union | mask
-                if union is None or not np.any(union):
+                union = rtstruct_mask(rt, objects, reference, rois)
+                if not np.any(union):
                     raise RuntimeError("RTSTRUCT rasterization produced an empty mask")
-                image = sitk.GetImageFromArray(np.transpose(union, (2, 1, 0)).astype("uint8"))
+                image = sitk.GetImageFromArray(union)
             else:
                 raise RuntimeError("The RT object or segment selector is unsupported")
             if image.GetSize() != reference.GetSize():
@@ -76,7 +63,8 @@ def main():
             outputs[sid] = {"primary": output, "files": [output]}
         write_collection_output_manifest(args.output, "mask_root", outputs)
         write_json(os.path.join(args.output, "rt_conversion_summary.json"), {
-            "n_samples": len(outputs), "versions": package_versions(["pydicom", "SimpleITK", "rt_utils"]),
+            "n_samples": len(outputs), "versions": package_versions(["pydicom", "SimpleITK", "opencv-python"]),
+            "rasterization": "physical-to-index; rounded vertices; OpenCV even-odd polygon filling",
         })
     except Exception:
         print("ERROR: Exact RT association or conversion failed", file=sys.stderr)

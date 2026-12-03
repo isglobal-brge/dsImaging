@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "version": "0.7.0",
+  "provider_abi": "dsImaging-capability-1",
+  "core_abi": "dsImaging-reference-1",
+  "platforms": ["linux-x86_64"],
+  "python": "3.11",
+  "disclosure": "Only opaque server-side assets and gated summaries; no images or individual rows.",
+  "model_recipe_contract": "dsImaging-model-bundle-1",
+  "container_policy": "Administrator supplied image@sha256 digest; no implicit pull; same offline smoke test required.",
+  "id": "segmentation-lungmask",
+  "reserved": false,
+  "default_variant": "lungmask-cpu",
+  "variants": [{
+    "id": "lungmask-cpu",
+    "lock": "locks/segmentation-lungmask-cpu.txt",
+    "inventory": "locks/segmentation-lungmask-cpu.json",
+    "runners": ["lungmask_infer"],
+    "scripts": ["dsimaging_dicom.py", "dsimaging_model_bundles.py",
+      "dsimaging_seg_lungmask.py", "dsimaging_utils.py", "sitecustomize.py", "dsimaging_request.py"],
+    "smoke": "lungmask-nifti-v1",
+    "torch_variant": "cpu",
+    "requires_model": true,
+    "resources": {"cpu_slots": 2, "memory_mb": 8192, "gpus": 0}
+  }, {
+    "id": "lungmask-cuda121",
+    "lock": "locks/segmentation-lungmask-cuda121.txt",
+    "inventory": "locks/segmentation-lungmask-cuda121.json",
+    "runners": ["lungmask_infer"],
+    "scripts": ["dsimaging_dicom.py", "dsimaging_model_bundles.py",
+      "dsimaging_seg_lungmask.py", "dsimaging_utils.py", "sitecustomize.py", "dsimaging_request.py"],
+    "smoke": "lungmask-nifti-v1",
+    "torch_variant": "cuda12.1",
+    "requires_model": true,
+    "resources": {"cpu_slots": 2, "memory_mb": 8192, "gpus": 1}
+  }],
+  "model_recipes": "model-recipe.schema.json"
+}

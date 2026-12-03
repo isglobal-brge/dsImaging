@@ -1,0 +1,24 @@
+# Explicit new repeatability analysis, not the 2014 219-feature implementation.
+# Native image grid and HU retained; no resampling, normalization or resegmentation.
+setting:
+  binWidth: 25
+  normalize: false
+  force2D: false
+  force2Ddimension: 0
+  label: 1
+  geometryTolerance: 1.0e-6
+  additionalInfo: false
+  distances: [1]
+  symmetricalGLCM: true
+  gldm_a: 0
+  voxelArrayShift: 0
+featureClass:
+  firstorder:
+  shape:
+  glcm:
+  glrlm:
+  glszm:
+  gldm:
+  ngtdm:
+imageType:
+  Original: {}

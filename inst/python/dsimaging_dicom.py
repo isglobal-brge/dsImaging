@@ -96,7 +96,9 @@ def series_image(paths):
     return reader.Execute()
 
 
-def validate_rtstruct(obj, series):
+def validate_rtstruct(obj, series, slice_tolerance_mm=1e-4, rois=None):
+    if not np.isfinite(slice_tolerance_mm) or slice_tolerance_mm < 0:
+        raise ValueError("Slice tolerance must be finite and nonnegative")
     first = series[0]
     if str(obj.StudyInstanceUID) != str(first.StudyInstanceUID):
         raise RuntimeError("RTSTRUCT study does not match its admitted series")
@@ -123,6 +125,10 @@ def validate_rtstruct(obj, series):
     numbers = [int(item.ROINumber) for item in roi_items]
     if not names or len(set(names)) != len(names) or len(set(numbers)) != len(numbers):
         raise RuntimeError("RTSTRUCT ROI association is ambiguous")
+    if rois is not None and not set(rois).issubset(names):
+        raise RuntimeError("Requested RTSTRUCT ROIs are unavailable")
+    selected_numbers = ({int(item.ROINumber) for item in roi_items if str(item.ROIName) in rois}
+                        if rois is not None else set(numbers))
     if any(str(getattr(item, "ReferencedFrameOfReferenceUID", "")) !=
            str(first.FrameOfReferenceUID) for item in roi_items):
         raise RuntimeError("RTSTRUCT ROI frame does not match the admitted series")
@@ -131,6 +137,8 @@ def validate_rtstruct(obj, series):
             {int(item.ReferencedROINumber) for item in contours} != set(numbers)):
         raise RuntimeError("RTSTRUCT contours do not cover the declared ROIs")
     for roi in contours:
+        if int(roi.ReferencedROINumber) not in selected_numbers:
+            continue
         parts = list(getattr(roi, "ContourSequence", []))
         if not parts:
             raise RuntimeError("RTSTRUCT ROI has no contours")
@@ -158,9 +166,50 @@ def validate_rtstruct(obj, series):
                 raise RuntimeError("RTSTRUCT contour leaves the admitted image grid")
             if not np.allclose((points.reshape(-1, 3) -
                                 np.asarray(source.ImagePositionPatient, float)) @ normal,
-                               0, atol=1e-4, rtol=0):
+                               0, atol=slice_tolerance_mm, rtol=0):
                 raise RuntimeError("RTSTRUCT contour is outside its referenced slice")
     return names
+
+
+def rtstruct_mask(obj, series, reference, rois, slice_tolerance_mm=1e-4):
+    """Rasterize selected closed contours directly in the reference voxel grid.
+
+    DICOM points are physical xyz, OpenCV polygons are column/row, and the
+    returned array is slice/row/column. Keeping those conventions explicit also
+    handles rectangular pixels/grids, which directory-based converters may swap.
+    Source identity, slice completeness and closed-contour checks remain the
+    responsibility of validate_rtstruct before this function is called.
+    """
+    import cv2
+
+    if not np.isfinite(slice_tolerance_mm) or slice_tolerance_mm < 0:
+        raise ValueError("Slice tolerance must be finite and nonnegative")
+
+    shape = tuple(reversed(reference.GetSize()))
+    output = np.zeros(shape, dtype=np.uint8)
+    indices = {str(item.SOPInstanceUID): index for index, item in enumerate(series)}
+    numbers = {str(item.ROIName): int(item.ROINumber) for item in obj.StructureSetROISequence}
+    contours = {int(item.ReferencedROINumber): item for item in obj.ROIContourSequence}
+    if not rois or not set(rois).issubset(numbers):
+        raise RuntimeError("Selected RTSTRUCT ROI is unavailable")
+    for roi in rois:
+        polygons = {}
+        for contour in contours[numbers[roi]].ContourSequence:
+            points = np.asarray(contour.ContourData, float).reshape(-1, 3)
+            voxels = np.asarray([reference.TransformPhysicalPointToContinuousIndex(tuple(point))
+                                 for point in points])
+            index = indices[str(contour.ContourImageSequence[0].ReferencedSOPInstanceUID)]
+            if not np.allclose(voxels[:, 2], index,
+                               atol=slice_tolerance_mm / reference.GetSpacing()[2], rtol=0):
+                raise RuntimeError("RTSTRUCT contour slice disagrees with reference geometry")
+            polygons.setdefault(index, []).append(np.rint(voxels[:, :2]).astype(np.int32))
+        binary = np.zeros(shape, dtype=np.uint8)
+        for index, paths in polygons.items():
+            # Multiple boundaries on a slice use the even-odd fill convention,
+            # matching rt-utils; independent ROIs are combined by union.
+            cv2.fillPoly(binary[index], paths, 1)
+        output |= binary
+    return output
 
 
 def seg_mask(obj, series, labels=None, segment_numbers=None):

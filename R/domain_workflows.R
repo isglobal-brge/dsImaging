@@ -1294,8 +1294,12 @@ imagingListProfilesDS <- function() {
     existing_mask_asset = c("provider", "mask_asset"),
     totalsegmentator = c("provider", "task", "fast", "roi_subset"),
     totalsegmentator_infer = c("provider", "task", "fast", "roi_subset"),
-    lungmask = c("provider", "model_name"),
-    lungmask_infer = c("provider", "model_name"),
+    totalsegmentator_v1 = c("provider", "task", "roi_subset", "device", "nr_thr_resamp", "nr_thr_saving", "force_split"),
+    totalsegmentator_v1_infer = c("provider", "task", "roi_subset", "device", "nr_thr_resamp", "nr_thr_saving", "force_split"),
+    lungmask = c("provider", "model_name", "force_cpu", "batch_size",
+                 "volume_postprocessing", "tqdm_disable"),
+    lungmask_infer = c("provider", "model_name", "force_cpu", "batch_size",
+                       "volume_postprocessing", "tqdm_disable"),
     ct_lung_threshold = c("provider", "threshold", "max_components",
                           "min_voxels"),
     nnunetv2 = c("provider", "model_name", "fold"),
@@ -1307,6 +1311,16 @@ imagingListProfilesDS <- function() {
   out <- list(provider = provider)
   if (identical(provider, "existing_mask_asset")) {
     out$mask_asset <- .imaging_safe_name(segmenter$mask_asset, "mask_asset")
+  } else if (provider %in% c("totalsegmentator_v1", "totalsegmentator_v1_infer")) {
+    out$task <- .imaging_safe_name(segmenter$task %||% "total", "task")
+    if (!identical(out$task, "total")) stop("The v1 1.5-mm provider uses task total.", call. = FALSE)
+    out$device <- match.arg(segmenter$device %||% "auto", c("auto", "cpu", "gpu"))
+    for (field in c("nr_thr_resamp", "nr_thr_saving"))
+      out[[field]] <- .imaging_scalar_number(segmenter[[field]] %||% 1L,
+        field, min = 1, max = .Machine$integer.max, integer = TRUE)
+    out$force_split <- .imaging_scalar_logical(segmenter$force_split %||% FALSE, "force_split")
+    if (!is.null(segmenter$roi_subset))
+      out$roi_subset <- .imaging_csv_values(segmenter$roi_subset, "roi_subset", max_items = 104L)
   } else if (provider %in% c("totalsegmentator", "totalsegmentator_infer")) {
     out$task <- .imaging_safe_name(segmenter$task %||% "total", "task")
     out$fast <- .imaging_scalar_logical(segmenter$fast %||% FALSE, "fast")
@@ -1320,6 +1334,12 @@ imagingListProfilesDS <- function() {
       stop("model_name is not an approved LungMask model.", call. = FALSE)
     }
     out$model_name <- model
+    out$force_cpu <- .imaging_scalar_logical(segmenter$force_cpu %||% FALSE, "force_cpu")
+    out$batch_size <- .imaging_scalar_number(segmenter$batch_size %||% 20L,
+      "batch_size", min = 1, max = .Machine$integer.max, integer = TRUE)
+    out$volume_postprocessing <- .imaging_scalar_logical(
+      segmenter$volume_postprocessing %||% TRUE, "volume_postprocessing")
+    out$tqdm_disable <- .imaging_scalar_logical(segmenter$tqdm_disable %||% FALSE, "tqdm_disable")
   } else if (identical(provider, "ct_lung_threshold")) {
     out$threshold <- .imaging_scalar_number(segmenter$threshold %||% -320,
       "threshold", min = -10000, max = 10000)
@@ -1427,7 +1447,8 @@ imagingListProfilesDS <- function() {
       "min_voxels", "max_components"),
       assets = c("mask_asset", "mask_b_asset", "reference_asset"),
       asset_type = "mask_root", tag = "mask_operation"),
-    imaging_qc_metrics = list(fields = c("image_asset", "mask_asset", "reference_mask_asset"),
+    imaging_qc_metrics = list(fields = c("image_asset", "mask_asset", "reference_mask_asset",
+      "label_map", "absent_reference", "hd95", "aggregate"),
       assets = c("image_asset", "mask_asset", "reference_mask_asset"), asset_type = "qc_table",
       tag = "qc_metrics"),
     imaging_qc_visuals = list(fields = c("image_asset", "mask_asset",
@@ -1470,6 +1491,38 @@ imagingListProfilesDS <- function() {
     if (is.null(config[[field]])) config[[field]] <- defaults[[field]]
   }
   out <- config
+  if (identical(runner, "imaging_qc_metrics")) {
+    for (field in intersect(c("absent_reference", "hd95", "aggregate"), names(out))) {
+      out[[field]] <- match.arg(out[[field]], switch(field,
+        absent_reference = c("missing", "empty", "error"),
+        hd95 = c("pooled", "max_directed"), aggregate = c("available", "complete")))
+    }
+    if (!is.null(out$label_map)) {
+      mapping <- out$label_map
+      if (is.character(mapping) && length(mapping) == 1L)
+        mapping <- jsonlite::fromJSON(mapping, simplifyVector = FALSE)
+      if (!is.list(mapping) || !length(mapping) || is.null(names(mapping)) ||
+          anyDuplicated(names(mapping)) || any(!grepl("^[A-Za-z][A-Za-z0-9_]*$", names(mapping))))
+        stop("label_map requires unique organ column names.", call. = FALSE)
+      for (organ in mapping) {
+        if (!is.list(organ) || length(organ) != 2L ||
+            sum(names(organ) %in% c("prediction", "prediction_bit")) != 1L ||
+            sum(names(organ) %in% c("reference", "reference_bit")) != 1L)
+          stop("Each organ requires one prediction and one reference selector.", call. = FALSE)
+        for (key in names(organ)) {
+          value <- organ[[key]]
+          value <- unlist(value, use.names = FALSE)
+          if (!is.numeric(value) || !length(value) || anyNA(value) ||
+              any(!is.finite(value)) || any(value != floor(value)) ||
+              any(abs(value) > .Machine$integer.max))
+            stop("Label values must be finite integers.", call. = FALSE)
+          if (endsWith(key, "_bit") && (length(value) != 1L || value <= 0))
+            stop("Bit selectors must be single positive integers.", call. = FALSE)
+        }
+      }
+      out$label_map <- as.character(jsonlite::toJSON(mapping, auto_unbox = TRUE))
+    }
+  }
   for (field in intersect(contract$assets, names(out))) {
     out[[field]] <- .imaging_safe_name(out[[field]], field)
   }
@@ -1705,6 +1758,8 @@ imagingListProfilesDS <- function() {
 #' @keywords internal
 .imaging_segmenter_runner <- function(provider) {
   switch(provider,
+    totalsegmentator_v1 = "totalsegmentator_v1_infer",
+    totalsegmentator_v1_infer = "totalsegmentator_v1_infer",
     totalsegmentator = "totalsegmentator_infer",
     totalsegmentator_infer = "totalsegmentator_infer",
     lungmask = "lungmask_infer",

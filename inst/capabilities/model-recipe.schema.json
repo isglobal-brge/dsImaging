@@ -24,7 +24,8 @@
         "fmcib",
         "lungmask",
         "nnunetv2",
-        "totalsegmentator"
+        "totalsegmentator",
+        "totalsegmentator_v1"
       ]
     },
     "task": {

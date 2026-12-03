@@ -1,0 +1,9 @@
+name: totalsegmentator_v1_infer
+plane: artifact
+resource_class: gpu_optional
+framework: seg_totalseg_v1
+command: python
+args_template: ["-m", "dsimaging_seg_totalseg_v1", "--input", "{input_dir}", "--output", "{output_dir}", "--task", "{task}"]
+timeout_secs: 900
+allowed_params: [task, roi_subset, device, nr_thr_resamp, nr_thr_saving, force_split, dataset_id, worker_context, image_asset, provider]
+python_deps: ["TotalSegmentator==1.5.7", "nnunet-customized==1.2"]

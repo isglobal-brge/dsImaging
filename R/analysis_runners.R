@@ -25,6 +25,7 @@
 .imaging_runner_definitions <- function() list(
   pyradiomics_extract = list(module = "dsimaging_extract", env = "radiomics", memory = 6144L, cpu = 2L, timeout = 3600L),
   totalsegmentator_infer = list(module = "dsimaging_seg_totalseg", env = "seg_totalseg", memory = 8192L, cpu = 4L, timeout = 7200L),
+  totalsegmentator_v1_infer = list(module = "dsimaging_seg_totalseg_v1", env = "seg_totalseg_v1", memory = 16384L, cpu = 4L, timeout = 900L),
   lungmask_infer = list(module = "dsimaging_seg_lungmask", env = "seg_lungmask", memory = 8192L, cpu = 6L, timeout = 3600L),
   ct_lung_threshold = list(module = "dsimaging_seg_ct_threshold", env = "radiomics", memory = 1024L, cpu = 1L, timeout = 900L),
   nnunetv2_predict = list(module = "dsimaging_seg_nnunet", env = "seg_nnunetv2", memory = 8192L, cpu = 4L, timeout = 7200L),
@@ -69,6 +70,27 @@
     crop_size = string(), mode = string(), labels = string(), roi_subset = string())
   if (runner == "pyradiomics_extract") common$profile_name <- string(list_imaging_radiomics_profiles())
   if (runner == "ct_lung_threshold") common$threshold <- number(-4096, 4096)
+  if (runner == "totalsegmentator_v1_infer") {
+    common$device <- string(c("auto", "cpu", "gpu"))
+    common$task <- string("total")
+    common$nr_thr_resamp <- integer(1, .Machine$integer.max)
+    common$nr_thr_saving <- integer(1, .Machine$integer.max)
+    common$force_split <- boolean()
+  }
+  if (runner == "lungmask_infer") {
+    common$model <- string(c("R231", "LTRCLobes", "LTRCLobes_R231", "R231CovidWeb"))
+    common$model_name <- common$model
+    common$batch_size <- integer(1, 2147483647)
+    common$force_cpu <- boolean()
+    common$volume_postprocessing <- boolean()
+    common$tqdm_disable <- boolean()
+  }
+  if (runner == "imaging_qc_metrics") {
+    common$label_map <- dsHPC::ds_param("string", required = FALSE, max_length = 65536L)
+    common$absent_reference <- string(c("missing", "empty", "error"))
+    common$hd95 <- string(c("pooled", "max_directed"))
+    common$aggregate <- string(c("available", "complete"))
+  }
   common
 }
 
@@ -88,6 +110,7 @@
   extra_resources <- switch(name,
     pyradiomics_extract = list(max_concurrent = 1L, concurrency_group = "pyradiomics_cpu", oom_cooldown_secs = 120L),
     lungmask_infer = list(max_concurrent = 1L, concurrency_group = "torch_cpu_heavy", oom_cooldown_secs = 1800L, optional_gpus = 1L),
+    totalsegmentator_v1_infer = list(max_concurrent = 1L, concurrency_group = "torch_cpu_heavy", oom_cooldown_secs = 1800L, optional_gpus = 1L),
     ct_lung_threshold = list(max_concurrent = 4L, concurrency_group = "ct_simple"),
     mask_ops = list(max_concurrent = 4L, concurrency_group = "mask_ops"),
     imaging_qc_metrics = list(max_concurrent = 4L, concurrency_group = "imaging_qc"),

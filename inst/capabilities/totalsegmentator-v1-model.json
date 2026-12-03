@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "provider": "totalsegmentator_v1",
+  "task": "total",
+  "upstream_version": "1.5.7",
+  "upstream_commit": "951f07b9721404f5a4306236358d1d7cab1e3610",
+  "licence": "Code Apache-2.0; weights CC BY 4.0",
+  "source_url": "https://github.com/wasserth/TotalSegmentator/releases/tag/v1.5.6-weights",
+  "download_date": "2026-12-03",
+  "runtime": {
+    "weights_path": "weights",
+    "models": [
+      251,
+      252,
+      253,
+      254,
+      255
+    ],
+    "resolution_mm": 1.5,
+    "folds": [
+      0
+    ]
+  },
+  "files": [
+    {
+      "path": "weights/nnUNet/3d_fullres/Task251_TotalSegmentator_part1_organs_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/plans.pkl",
+      "size": 183298,
+      "sha256": "5eb2144431943aa7feab3b8cd504ec3d21d78160423e8110a1aa5859f8516142",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task251_TotalSegmentator_part1_organs_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task251_TotalSegmentator_part1_organs_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/debug.json",
+      "size": 6373,
+      "sha256": "448b72fc4e617445e0bafe0a7c2b2587e611ebf9bef77b119d17ea70e1f1d688",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task251_TotalSegmentator_part1_organs_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task251_TotalSegmentator_part1_organs_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/model_final_checkpoint.model",
+      "size": 250455547,
+      "sha256": "764a2640c779cab4526f63e99ea7415dd2e566d8d3ff79c6a16c15424eb88559",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task251_TotalSegmentator_part1_organs_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task251_TotalSegmentator_part1_organs_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/model_final_checkpoint.model.pkl",
+      "size": 183917,
+      "sha256": "fa925777eb3b423ca9af3dfa4409be6a1faf70238b61986af41e2e39d0b1f14a",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task251_TotalSegmentator_part1_organs_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task251_TotalSegmentator_part1_organs_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/progress.png",
+      "size": 353727,
+      "sha256": "85a41613795b41404bae5f1b5095ee83cc3ca9b26e69ba82b92d99100d6a6de7",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task251_TotalSegmentator_part1_organs_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task252_TotalSegmentator_part2_vertebrae_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/plans.pkl",
+      "size": 183315,
+      "sha256": "af490ccef57bc3ee857bd8fa8c5fb1fe58a983b2278fd122cc888a7e77987fbe",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task252_TotalSegmentator_part2_vertebrae_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task252_TotalSegmentator_part2_vertebrae_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/debug.json",
+      "size": 81188,
+      "sha256": "c5da3aa76ef97057b7956b8c33d7386a89cdc760d489d3b14288215842d44886",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task252_TotalSegmentator_part2_vertebrae_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task252_TotalSegmentator_part2_vertebrae_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/model_final_checkpoint.model",
+      "size": 245578491,
+      "sha256": "4234328e69e01868926bd65ca6157760bf4c81e0ef30ec28300cfe7c7b983e90",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task252_TotalSegmentator_part2_vertebrae_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task252_TotalSegmentator_part2_vertebrae_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/model_final_checkpoint.model.pkl",
+      "size": 183943,
+      "sha256": "f762e3cea010b18be6c39e75c26728e110b0e12ce265afaced876a585b4924e8",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task252_TotalSegmentator_part2_vertebrae_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task252_TotalSegmentator_part2_vertebrae_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/progress.png",
+      "size": 469322,
+      "sha256": "eb78b418934ffc954b4d5ae8d7fd0035c0f7b92128c88e6dccdb8b5f624207d5",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task252_TotalSegmentator_part2_vertebrae_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task253_TotalSegmentator_part3_cardiac_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/plans.pkl",
+      "size": 183301,
+      "sha256": "4ad8918570a132b03df5b063163f6d38b0b0462e9dc6cd5a3c983a1b006ea09f",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task253_TotalSegmentator_part3_cardiac_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task253_TotalSegmentator_part3_cardiac_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/debug.json",
+      "size": 6385,
+      "sha256": "e62feea3263e448c4fce852e678c159feb0ad1778be24612cb6697d853927a5e",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task253_TotalSegmentator_part3_cardiac_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task253_TotalSegmentator_part3_cardiac_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/model_final_checkpoint.model",
+      "size": 250464714,
+      "sha256": "6fcd6e711a6eeb2241590a3f51b52fc96479cc75807b59ca6de0eb4fb506d944",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task253_TotalSegmentator_part3_cardiac_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task253_TotalSegmentator_part3_cardiac_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/model_final_checkpoint.model.pkl",
+      "size": 183924,
+      "sha256": "ecad9946ada1036c133d6febef2f3098030f28894eb57ab60477e30439693444",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task253_TotalSegmentator_part3_cardiac_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task253_TotalSegmentator_part3_cardiac_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/progress.png",
+      "size": 370188,
+      "sha256": "b92fe82d1a456bffd9615f2aa3200492795772af0cb53ff5f4c9e7e8bfa3c2d8",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task253_TotalSegmentator_part3_cardiac_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task254_TotalSegmentator_part4_muscles_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/plans.pkl",
+      "size": 183307,
+      "sha256": "fe1a901b5c10f57a2bef97bc8de824a3a0ec4040d42709e44b62ed1d9a21326f",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task254_TotalSegmentator_part4_muscles_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task254_TotalSegmentator_part4_muscles_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/debug.json",
+      "size": 6397,
+      "sha256": "5c1a5e2d7e9f51edaa6132108665b6cad2d6556e227c8bc529c3c7735a3c60bb",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task254_TotalSegmentator_part4_muscles_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task254_TotalSegmentator_part4_muscles_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/model_final_checkpoint.model",
+      "size": 250476618,
+      "sha256": "bf4a75f23f3d4d6522506f2ba9046fdec08adf32b42b0dcb12d807dcaad976b2",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task254_TotalSegmentator_part4_muscles_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task254_TotalSegmentator_part4_muscles_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/model_final_checkpoint.model.pkl",
+      "size": 183930,
+      "sha256": "fe1b80823c727887f769e47fa452d7024245f22b4dc7bd137f5e75553a993234",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task254_TotalSegmentator_part4_muscles_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task254_TotalSegmentator_part4_muscles_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/progress.png",
+      "size": 302388,
+      "sha256": "fcdb1eee9b2fb4467701583d5a13061152dfd3571b2269ec5aa2fed5dfec8ce5",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task254_TotalSegmentator_part4_muscles_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task255_TotalSegmentator_part5_ribs_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/plans.pkl",
+      "size": 183310,
+      "sha256": "586497545f25c4d2af58a15dc8f45bbed9c9ac08975782e52e875932536b308b",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task255_TotalSegmentator_part5_ribs_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task255_TotalSegmentator_part5_ribs_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/debug.json",
+      "size": 15539,
+      "sha256": "1a58283bd85c06994f9f96dfafbba3f26782ebd1b718da06359bea0dfe6532f1",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task255_TotalSegmentator_part5_ribs_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task255_TotalSegmentator_part5_ribs_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/model_final_checkpoint.model",
+      "size": 245571131,
+      "sha256": "633cb2450afc1a9ce194a58e489fb10b70953f82612e5a4f25425b5773d10b45",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task255_TotalSegmentator_part5_ribs_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task255_TotalSegmentator_part5_ribs_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/model_final_checkpoint.model.pkl",
+      "size": 183923,
+      "sha256": "5d0106bcad39c36b50dc2f94d4b6bb90336b6cc69983615864e72abe6b0b2e55",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task255_TotalSegmentator_part5_ribs_1139subj.zip",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "path": "weights/nnUNet/3d_fullres/Task255_TotalSegmentator_part5_ribs_1139subj/nnUNetTrainerV2_ep4000_nomirror__nnUNetPlansv2.1/fold_0/progress.png",
+      "size": 585710,
+      "sha256": "da452ba50f36cf4cdaa068bd643347a654f7ab7016a21e1a1157aacfd8dbbfed",
+      "source_url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task255_TotalSegmentator_part5_ribs_1139subj.zip",
+      "licence": "CC BY 4.0"
+    }
+  ],
+  "archives": [
+    {
+      "url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task251_TotalSegmentator_part1_organs_1139subj.zip",
+      "size": 234952884,
+      "sha256": "9d6f9d129e54e44809bf417e61495dc978bc3a8d1140a4aafb972c0da1e5ff99",
+      "destination": "weights/nnUNet/3d_fullres"
+    },
+    {
+      "url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task252_TotalSegmentator_part2_vertebrae_1139subj.zip",
+      "size": 229085190,
+      "sha256": "fb80f9f2734d2701ce6e38feac51ad16b4d2777a9417c3de906600d2d236a005",
+      "destination": "weights/nnUNet/3d_fullres"
+    },
+    {
+      "url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task253_TotalSegmentator_part3_cardiac_1139subj.zip",
+      "size": 235375810,
+      "sha256": "330a27f3a5e95b131e255af4bc03190f3132e67eed9ef5a86b0d8239aec64df2",
+      "destination": "weights/nnUNet/3d_fullres"
+    },
+    {
+      "url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task254_TotalSegmentator_part4_muscles_1139subj.zip",
+      "size": 235252659,
+      "sha256": "f588acdaf0e6391741ad9630fe166e167bd0b018c5c958e106afd8fdc00af628",
+      "destination": "weights/nnUNet/3d_fullres"
+    },
+    {
+      "url": "https://github.com/wasserth/TotalSegmentator/releases/download/v1.5.6-weights/Task255_TotalSegmentator_part5_ribs_1139subj.zip",
+      "size": 229524488,
+      "sha256": "7cf56d5e2c401ba030f56eb8575bd4b6cbf9642107c99fbfe8e9b5b6328ad0b5",
+      "destination": "weights/nnUNet/3d_fullres"
+    }
+  ]
+}

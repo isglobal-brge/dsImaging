@@ -57,3 +57,21 @@ test_that("segmentation metrics match analytic binary-mask distances", {
     system.file("python", package="dsImaging")), error_on_status=FALSE)
   expect_equal(result$status, 0L, info=result$stderr)
 })
+
+test_that("labelled agreement accepts independent labels and validates semantics", {
+  config <- list(image_asset = "images", mask_asset = "prediction", reference_mask_asset = "reference",
+    label_map = list(left = list(prediction = c(2L, 3L), reference = 7L)),
+    absent_reference = "missing", hd95 = "max_directed", aggregate = "complete")
+  actual <- dsImaging:::.imaging_runner_config("imaging_qc_metrics", config)
+  expect_equal(jsonlite::fromJSON(actual$label_map)$left$prediction, c(2, 3))
+  expect_equal(actual$hd95, "max_directed")
+  invalid <- config
+  invalid$label_map$left$reference <- 1.5
+  expect_error(dsImaging:::.imaging_runner_config("imaging_qc_metrics", invalid), "integers")
+  invalid <- config
+  invalid$label_map <- list("left/../../file" = list(prediction = 1, reference = 2))
+  expect_error(dsImaging:::.imaging_runner_config("imaging_qc_metrics", invalid), "column names")
+  invalid <- config
+  invalid$hd95 <- "unspecified"
+  expect_error(dsImaging:::.imaging_runner_config("imaging_qc_metrics", invalid))
+})

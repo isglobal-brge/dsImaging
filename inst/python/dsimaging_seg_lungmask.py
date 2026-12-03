@@ -13,6 +13,8 @@ from dsimaging_model_bundles import (
 from dsimaging_utils import (
     IMAGE_EXTS,
     cfg,
+    cfg_bool,
+    cfg_int,
     mapped_sample_files,
     package_versions,
     sample_token,
@@ -37,9 +39,24 @@ def main():
                         help="Single image path (single-image mode)")
     parser.add_argument("--sample-id", default=None,
                         help="Sample identifier (single-image mode)")
+    parser.add_argument("--force-cpu", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--batch-size", type=int, default=None)
+    parser.add_argument("--volume-postprocessing", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--tqdm-disable", action=argparse.BooleanOptionalAction, default=None)
     args = parser.parse_args()
 
-    print(f"LungMask inference")
+    args.model = cfg("model_name", args.model)
+    options = {
+        "force_cpu": cfg_bool("force_cpu", False) if args.force_cpu is None else args.force_cpu,
+        "batch_size": cfg_int("batch_size", 20) if args.batch_size is None else args.batch_size,
+        "volume_postprocessing": cfg_bool("volume_postprocessing", True)
+            if args.volume_postprocessing is None else args.volume_postprocessing,
+        "tqdm_disable": cfg_bool("tqdm_disable", False)
+            if args.tqdm_disable is None else args.tqdm_disable,
+    }
+    if options["batch_size"] < 1:
+        parser.error("batch_size must be positive")
+    print("LungMask inference")
     print(f"  Model: {args.model}")
 
     # Read the installed request context (legacy standalone CLI remains supported).
@@ -84,7 +101,7 @@ def main():
                           fillmodel_path=bundle_path(bundle, runtime["fillmodel_path"]))
     else:
         model_args["modelname"] = args.model
-    inferer = LMInferer(**model_args)
+    inferer = LMInferer(**model_args, **options)
     results = []
     output_samples = {}
     for img_path, sample_id in images:
@@ -112,6 +129,7 @@ def main():
 
     summary = {"n_total": len(images), "n_done": sum(1 for r in results if r["status"] == "done"),
                "n_failed": sum(1 for r in results if r["status"] == "failed"), "model": args.model,
+               "inference_options": options,
                "model_bundle_manifest_sha256": bundle["manifest_sha256"],
                "versions": package_versions(["lungmask", "SimpleITK", "numpy", "torch"])}
     with open(os.path.join(args.output, "segmentation_summary.json"), "w") as f:

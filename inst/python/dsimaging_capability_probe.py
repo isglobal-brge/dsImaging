@@ -25,6 +25,50 @@ def digest_file(path):
 
 
 def smoke(kind, torch_variant):
+    if kind == "lungmask-nifti-v1":
+        import torch
+        import SimpleITK as sitk
+        import numpy as np
+        from lungmask.resunet import UNet
+        if torch_variant == "cpu":
+            assert torch.version.cuda is None, "CPU lock requires CPU-only Torch"
+            device = "cpu"
+        elif torch_variant == "cuda12.1":
+            assert torch.version.cuda == "12.1" and torch.cuda.is_available(), "CUDA 12.1 device is unavailable"
+            device = "cuda"
+        else:
+            raise ValueError("Unsupported LungMask Torch variant")
+        network = UNet(n_classes=3, padding=True, depth=5, up_mode="upsample",
+                       batch_norm=True, residual=False).to(device).eval()
+        with torch.no_grad():
+            output = network(torch.zeros((1, 1, 32, 32), device=device))
+        assert tuple(output.shape) == (1, 3, 32, 32) and bool(torch.isfinite(output).all())
+        return
+    if kind == "totalseg-v1-nifti-v1":
+        import torch
+        import numpy as np
+        import nibabel as nib
+        import totalsegmentator.python_api
+        import nnunet.inference.predict
+        from dsimaging_seg_totalseg_v1 import write_native_outputs
+        if torch_variant == "cpu":
+            assert torch.version.cuda is None, "CPU lock requires CPU-only Torch"
+        elif torch_variant == "cuda12.4":
+            assert torch.version.cuda == "12.4" and torch.cuda.is_available(), "CUDA 12.4 device is unavailable"
+        else:
+            raise ValueError("Unsupported TotalSegmentator v1 Torch variant")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "image.nii.gz"
+            affine = np.diag([0.75, 0.75, 3.0, 1.0])
+            image = nib.Nifti1Image(np.zeros((8, 8, 8), dtype=np.int16), affine)
+            nib.save(image, path)
+            data = np.zeros((8, 8, 8), dtype=np.uint8)
+            data[1:4, 1:4, 1:4] = 12
+            primary, masks = write_native_outputs(path, nib.Nifti1Image(data, affine),
+                Path(tmp) / "out", {12: "adrenal_gland_left"})
+            assert np.array_equal(nib.load(primary).get_fdata(), data)
+            assert int(nib.load(masks[0]).get_fdata().sum()) == 27
+        return
     if kind == "foundation-synthetic-v1":
         from array import array
         from dsimaging_foundation import synthetic_network

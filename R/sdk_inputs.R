@@ -102,6 +102,7 @@
   # Model bundles are exact administrator-pinned files, staged independently
   # of the source dataset. The worker never reads the site's model registry.
   if (!is.null(runner) && runner %in% c("lungmask_infer", "totalsegmentator_infer",
+      "totalsegmentator_v1_infer",
       "nnunetv2_predict", "monai_bundle_infer")) {
     receipt <- .imaging_capability_receipt(.imaging_capabilities_for_runner(runner))
     model <- receipt$model

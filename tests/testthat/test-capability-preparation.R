@@ -16,9 +16,10 @@ test_that("unprepared capabilities are never advertised as executable", {
   testthat::local_mocked_bindings(.imaging_run_admin = function(...) stop("must not execute"),
     .package = "dsImaging")
   rows <- dsImaging::doctor()
-  expect_identical(rows$id, c("radiomics-cpu", "segmentation-cpu", "segmentation-gpu", "foundation-model"))
+  expect_identical(rows$id, c("radiomics-cpu", "segmentation-cpu", "segmentation-gpu",
+    "segmentation-lungmask", "segmentation-totalseg-v1", "foundation-model"))
   expect_false(any(rows$configured | rows$installed | rows$validated | rows$enabled | rows$ready))
-  expect_identical(rows$reason_code, rep("not_prepared", 4))
+  expect_identical(rows$reason_code, rep("not_prepared", 6))
   expect_error(dsImaging:::.imaging_require_capability("radiomics-cpu"), "not_prepared")
   expect_error(dsImaging:::.imaging_require_capability("foundation-model"), "not_prepared")
   expect_identical(dsImaging:::.imaging_capability_manifest("foundation-model")$variant$id, "pai-cpu")
@@ -67,7 +68,8 @@ test_that("legacy ready markers and YAML existence do not enable capabilities", 
 })
 
 test_that("locked inventories have exact complete artifact hashes and explicit Torch variants", {
-  for (id in c("radiomics-cpu", "segmentation-cpu", "segmentation-gpu")) {
+  for (id in c("radiomics-cpu", "segmentation-cpu", "segmentation-gpu",
+      "segmentation-lungmask", "segmentation-totalseg-v1")) {
     manifest <- dsImaging:::.imaging_capability_manifest(id)
     for (variant in manifest$manifest$variants) {
       inventory <- jsonlite::fromJSON(file.path(manifest$directory, variant$inventory), simplifyVector = FALSE)
@@ -82,11 +84,34 @@ test_that("locked inventories have exact complete artifact hashes and explicit T
       }
       if (!is.null(variant$torch_variant)) {
         torch <- Filter(function(x) x$name == "torch", inventory$packages)[[1L]]
-        expect_identical(torch$version,
-          if (variant$torch_variant == "cpu") "2.5.1+cpu" else "2.5.1")
+        if (variant$torch_variant == "cpu") expect_match(torch$version, "[+]cpu$")
+        else expect_false(grepl("[+]cpu$", torch$version))
       }
     }
   }
+})
+
+test_that("v1 preparation cannot accept v2 weights or substitute the current runner", {
+  root <- withr::local_tempdir()
+  withr::local_options(dsimaging.analysis.home = root, dshpc.home = file.path(root, "hpc"))
+  python <- file.path(root, "python")
+  writeLines("fixture", python)
+  testthat::local_mocked_bindings(
+    .imaging_validate_capability = function(...) list(installed = TRUE, validated = TRUE,
+      identity = list(packages = list(totalsegmentator = list(version = "1.5.7"))),
+      files = list(), markers = list()),
+    .imaging_prepare_model = function(...) list(provider = "totalsegmentator",
+      task = "total", upstream_version = "2.4.0", ready = TRUE),
+    .package = "dsImaging")
+  expect_error(dsImaging::prepare("segmentation-totalseg-v1", python = python,
+    model = list(provider = "totalsegmentator", task = "total")),
+    "Model provider/version does not match")
+  expect_identical(dsImaging:::.imaging_capabilities_for_runner("totalsegmentator_v1_infer"),
+    "segmentation-totalseg-v1")
+  expect_identical(dsImaging:::.imaging_segmenter_runner("totalsegmentator_v1"),
+    "totalsegmentator_v1_infer")
+  expect_identical(dsImaging:::.imaging_segmenter_runner("totalsegmentator"),
+    "totalsegmentator_infer")
 })
 
 test_that("prepare never downloads Python or implicitly chooses package versions", {
