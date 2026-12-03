@@ -160,11 +160,16 @@ test_that("DataSHIELD clinical workflows bind exact assets to an authorized hand
   assign("res", ImagingDatasetResourceClient$new(resource), session)
   assign("img", eval(quote(imagingInitDS("res")), session), session)
   submitted <- list()
+  # This fixture checks asset association, independently of optional runtime
+  # preparation. The real readiness gate is exercised in the next test.
   testthat::local_mocked_bindings(
-    hpcUnitSelectionInternal = function(...) list(),
-    hpcRuntimeIdentityInternal = function(...) strrep("a", 64),
-    .package = "dsHPC")
-  testthat::local_mocked_bindings(
+    .imaging_require_capability = function(...) invisible(TRUE),
+    .imaging_require_segmenter = function(...) invisible(TRUE),
+    .imaging_runtime_identity = function(...) strrep("a", 64),
+    .imaging_hpc = function(operation, ...) {
+      expect_identical(operation, "hpcUnitSelectionInternal")
+      list()
+    },
     find_asset_by_hash = function(...) NULL,
     .content_hash_for_resource = function(...) NULL,
     .imaging_submit_job = function(job, ...) {
@@ -203,6 +208,48 @@ test_that("DataSHIELD clinical workflows bind exact assets to an authorized hand
   expect_s3_class(result, "dsimaging_workflow_ref")
   expect_identical(submitted[[length(submitted)]]$steps[[2]]$runner,
                    "monai_bundle_infer")
+})
+
+test_that("unprepared workflows fail before compute or worker state is created", {
+  root <- withr::local_tempdir()
+  collection <- admission_test_collection(root)
+  withr::local_options(list(
+    dsimaging.analysis.home = file.path(root, "analysis"),
+    dsimaging.registry_path = file.path(root, "registry.yaml"),
+    dsimaging.worker_context_dir = file.path(root, "contexts")))
+  register_dataset("admission.test", collection$manifest_path, storage_backend("file"))
+  session <- new.env(parent = globalenv())
+  resource <- resourcer::newResource("images", "imaging+dataset://admission.test")
+  assign("res", ImagingDatasetResourceClient$new(resource), session)
+  assign("img", eval(quote(imagingInitDS("res")), session), session)
+  reached <- c(compute = 0L, context = 0L, submit = 0L)
+  testthat::local_mocked_bindings(
+    .imaging_hpc = function(...) {
+      reached[["compute"]] <<- reached[["compute"]] + 1L
+      stop("Unexpected compute access.")
+    },
+    .register_imaging_worker_context = function(...) {
+      reached[["context"]] <<- reached[["context"]] + 1L
+      stop("Unexpected worker context registration.")
+    },
+    .imaging_submit_job = function(...) {
+      reached[["submit"]] <<- reached[["submit"]] + 1L
+      stop("Unexpected job submission.")
+    }, .package = "dsImaging")
+  request <- dsImaging:::.dsr_encode(list(handle = "img",
+    runner = "dicom_convert", config = list(dicom_asset = "dicom"),
+    output_asset = "derived"))
+  expect_error(eval(substitute(imagingProcessAssetWorkflowDS(REQUEST),
+    list(REQUEST = request)), session),
+    "Imaging capability radiomics-cpu is unavailable (not_prepared).", fixed = TRUE)
+  request <- dsImaging:::.dsr_encode(list(handle = "img", image_asset = "images",
+    segmenter = list(provider = "monai", bundle_name = "test_bundle")))
+  expect_error(eval(substitute(imagingProcessSegmentationCollectionDS(REQUEST),
+    list(REQUEST = request)), session),
+    "Imaging capability segmentation-cpu is unavailable (not_prepared).", fixed = TRUE)
+  expect_identical(reached, c(compute = 0L, context = 0L, submit = 0L))
+  expect_false(dir.exists(file.path(root, "contexts")))
+  expect_false(dir.exists(file.path(root, "analysis")))
 })
 
 test_that("capabilities list newly admitted runners without worker paths", {
