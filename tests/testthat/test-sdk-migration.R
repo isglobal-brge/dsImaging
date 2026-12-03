@@ -94,6 +94,33 @@ test_that("request context overrides inherited legacy configuration", {
   expect_identical(result$status, 0L)
 })
 
+test_that("SDK cohorts retain array types for one asset and one patient", {
+  root <- withr::local_tempdir()
+  withr::local_options(list(dsimaging.analysis.home = root))
+  image <- file.path(root, "image.nii")
+  writeBin(as.raw(1:10), image)
+  context_file <- file.path(root, "context.yaml")
+  record <- list(sample_id = "case", source_kind = "single_file", uri = image,
+    content_hash = digest::digest(file = image, algo = "sha256"), size = 10)
+  yaml::write_yaml(list(context_id = "test", manifest = list(dataset_id = "test",
+    assets = list(images = list(uri = root)), .dsimaging_privacy_roster = list(
+      sample_ids = "case", privacy_ids = "patient", privacy_units = "patient",
+      unit_multiplicity = 1L)), collection_map = list(version = 1L,
+      asset_names = "images", records_by_asset = list(images = list(record)))), context_file)
+  testthat::local_mocked_bindings(
+    .imaging_worker_context_file = function(...) context_file,
+    resolve_dataset = function(...) list(backend = list(type = "file")),
+    .stage_backend_file_for_job = function(...) image, .package = "dsImaging")
+  artifact <- dsImaging:::.imaging_sdk_cohort(list(dataset_id = "test", worker_context = context_file))
+  unpacked <- file.path(root, "unpacked"); dir.create(unpacked)
+  utils::untar(artifact$path, exdir = unpacked)
+  context <- jsonlite::fromJSON(file.path(unpacked, "context.json"), simplifyVector = FALSE)$context
+  expect_identical(context$collection_map$asset_names, list("images"))
+  expect_identical(context$manifest$.dsimaging_privacy_roster$sample_ids, list("case"))
+  expect_identical(context$manifest$.dsimaging_privacy_roster$privacy_ids, list("patient"))
+  expect_length(context$collection_map$records_by_asset$images, 1L)
+})
+
 test_that("request bridge accepts the SDK's serialized empty parameter map", {
   python <- Sys.which("python3")
   skip_if(!nzchar(python))
@@ -171,4 +198,28 @@ test_that("typed publication refuses tar links and unknown members", {
   outputs$payload$sha256 <- digest::digest(file = outputs$payload$path, algo = "sha256")
   expect_error(dsImaging:::.imaging_inventory_root(context, outputs), "unsafe entry")
   expect_false(file.exists(file.path(root, "outside")))
+})
+
+test_that("segmentation manifests survive signed archive relocation and reject escaping paths", {
+  python <- Sys.getenv("DSIMAGING_TEST_PYTHON", "")
+  skip_if(!nzchar(python), "Set DSIMAGING_TEST_PYTHON for the request archive test")
+  root <- withr::local_tempdir()
+  script <- file.path(root, "relocate.py")
+  writeLines(c("import sys,json,tempfile", "from pathlib import Path",
+    "sys.path.insert(0,sys.argv[1])", "import dsimaging_request as bridge, dsimaging_extract as extract",
+    "root=Path(sys.argv[2]); old=root/'old'; old.mkdir(); (old/'mask.nii.gz').write_bytes(b'test')",
+    "manifest={'samples':{'case':{'primary_mask':str(old/'mask.nii.gz'),'mask_files':[str(old/'mask.nii.gz')]}}}",
+    "(old/'seg_manifest.json').write_text(json.dumps(manifest))",
+    "bridge.write_inventory(old,'dsimaging_seg_ct_threshold')",
+    "new=root/'new'; new.mkdir(); bridge.unpack_cohort(old/'dsimaging_payload.tar',new)",
+    "assert extract._find_mask_from_manifest(str(new),'case') == str(new/'mask.nii.gz')",
+    "outside=root/'private.nii.gz'; outside.write_bytes(b'private')",
+    "manifest['samples']['case']['primary_mask']=str(outside)",
+    "(new/'seg_manifest.json').write_text(json.dumps(manifest))",
+    "assert extract._find_mask_from_manifest(str(new),'case') is None",
+    "try: bridge.write_inventory(new,'dsimaging_seg_ct_threshold')",
+    "except ValueError: pass", "else: raise AssertionError('escaping segmentation path accepted')"), script)
+  result <- processx::run(python, c("-B", script, system.file("python", package = "dsImaging"), root),
+    error_on_status = FALSE, timeout = 30000)
+  expect_equal(result$status, 0L, info = result$stderr)
 })

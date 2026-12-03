@@ -77,7 +77,15 @@
       context$manifest$assets[[asset]] <- list(uri = paste0("@bundle/", asset))
     }
     context$collection_map$records_by_asset <- records_by_asset
+    # jsonlite's auto_unbox must not turn a one-asset or one-patient roster
+    # into a scalar: the request contract requires arrays at every cardinality.
+    context$collection_map$asset_names <- as.list(assets)
     context$collection_map$records <- NULL
+    for (field in c("sample_ids", "privacy_ids", "privacy_units", "unit_multiplicity")) {
+      roster <- context$manifest$.dsimaging_privacy_roster
+      if (!is.null(roster[[field]]))
+        context$manifest$.dsimaging_privacy_roster[[field]] <- as.list(unname(roster[[field]]))
+    }
     context$backend <- list(type = "file", config = list())
     # The worker does not need source URL, registry, credential reference, or
     # source index paths. Only roster and exact staged mapping are retained.

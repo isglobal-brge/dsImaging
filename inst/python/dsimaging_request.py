@@ -67,6 +67,24 @@ def hydrate(value, root):
 
 
 def write_inventory(output, module):
+    # Per-case segmentation manifests also cross the archive boundary. Their
+    # old worker-absolute paths cannot survive staging into a later request.
+    segmentation = output / "seg_manifest.json"
+    if segmentation.exists():
+        document = json.loads(segmentation.read_text())
+        def relative(value):
+            path = Path(value)
+            if not path.is_absolute(): path = output / path
+            path = path.resolve(strict=True)
+            return path.relative_to(output.resolve()).as_posix()
+        for sample in document.get("samples", {}).values():
+            if sample.get("primary_mask"):
+                sample["primary_mask"] = relative(sample["primary_mask"])
+            if sample.get("mask_dir"):
+                sample["mask_dir"] = relative(sample["mask_dir"])
+            if sample.get("mask_files"):
+                sample["mask_files"] = [relative(p) for p in sample["mask_files"]]
+        segmentation.write_text(json.dumps(document, sort_keys=True))
     files = []
     for path in sorted(output.rglob("*")):
         if path.is_symlink():
