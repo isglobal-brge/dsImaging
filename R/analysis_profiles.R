@@ -232,14 +232,19 @@ read_radiomics_profile <- function(profile_name) {
 # no site data, storage routes, model credentials or patient identifiers.
 .effective_radiomics_profile <- function(profile, snapshot = FALSE) {
   profile <- .imaging_profile_spec(profile)
+  parameters <- tryCatch(suppressWarnings(.radiomics_profile_document(profile)),
+    error = function(e) stop("Radiomics profile is unavailable or invalid.", call. = FALSE))
   document <- list(schema_version = 1L,
-    pyradiomics = .radiomics_profile_document(profile),
+    pyradiomics = parameters,
     selected_features = as.character(profile$selected_features %||% character()))
   json <- paste0('{"schema_version":1,"pyradiomics":',
     .radiomics_json_value(document$pyradiomics), ',"selected_features":',
     jsonlite::toJSON(document$selected_features, auto_unbox = FALSE), "}")
   hash <- digest::digest(charToRaw(json), algo = "sha256", serialize = FALSE)
-  path <- if (isTRUE(snapshot)) .snapshot_effective_radiomics(json, hash) else NULL
+  path <- if (isTRUE(snapshot)) tryCatch(
+    suppressWarnings(.snapshot_effective_radiomics(json, hash)),
+    error = function(e) stop("Effective radiomics profile could not be validated or persisted.",
+      call. = FALSE)) else NULL
   list(document = document, json = json, effective_settings_hash = hash,
     settings_file = path)
 }
@@ -256,13 +261,15 @@ read_radiomics_profile <- function(profile_name) {
     stop("Radiomics schema validation requires the prepared radiomics-cpu capability.",
       call. = FALSE)
   }
-  result <- processx::run(python, c("-c", paste(
+  result <- tryCatch(processx::run(python, c("-c", paste(
     "import json, sys",
     "from radiomics import featureextractor",
     "with open(sys.argv[1]) as f: document = json.load(f)",
     "featureextractor.RadiomicsFeatureExtractor(document['pyradiomics'])",
-    sep = "\n"), path), error_on_status = FALSE, timeout = 30000)
-  if (result$status != 0L) {
+    sep = "\n"), path), error_on_status = FALSE, timeout = 30000,
+    env = c(PYTHONDONTWRITEBYTECODE = "1")),
+    error = function(e) NULL)
+  if (is.null(result) || result$status != 0L) {
     stop("Effective radiomics profile failed PyRadiomics schema validation.",
       call. = FALSE)
   }

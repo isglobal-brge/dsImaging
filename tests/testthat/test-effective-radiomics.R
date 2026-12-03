@@ -146,5 +146,21 @@ test_that("every advertised scalar profile passes the official PyRadiomics schem
     imageType = list(Original = list()), featureClass = list(firstorder = NULL)),
     file.path(root, "profiles", "invalid.yaml"))
   expect_error(dsImaging:::.effective_radiomics_profile(list(name = "invalid"),
-    snapshot = TRUE), "failed PyRadiomics schema validation")
+    snapshot = TRUE), "could not be validated or persisted")
+})
+
+test_that("profile parsing and snapshot failures do not expose administrator paths", {
+  root <- withr::local_tempdir(pattern = "private-profile-")
+  dir.create(file.path(root, "profiles"))
+  withr::local_options(list(dsimaging.analysis.home = root))
+  writeLines("setting: [", file.path(root, "profiles", "broken.yaml"))
+  error <- tryCatch(dsImaging:::.effective_radiomics_profile(list(name = "broken")),
+    error = identity)
+  expect_identical(conditionMessage(error), "Radiomics profile is unavailable or invalid.")
+  testthat::local_mocked_bindings(.snapshot_effective_radiomics = function(...)
+    stop(paste("Cannot write private snapshot:", root)), .package = "dsImaging")
+  error <- tryCatch(dsImaging:::.effective_radiomics_profile(
+    list(name = "demo_ct_firstorder_v1"), snapshot = TRUE), error = identity)
+  expect_identical(conditionMessage(error),
+    "Effective radiomics profile could not be validated or persisted.")
 })

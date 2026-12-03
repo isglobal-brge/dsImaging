@@ -154,13 +154,23 @@ test_that("drip feed resolves only the context sealed into its generation", {
   withr::local_options(list(dshpc.runtime_revision = strrep("a", 64)))
   generation_id <- paste0("gen_", strrep("a", 32))
   root <- withr::local_tempdir()
+  withr::local_options(list(dsimaging.analysis.home = root))
+  testthat::local_mocked_bindings(
+    .imaging_runtime_identity = function(...) strrep("a", 64),
+    .validate_radiomics_settings_file = function(...) invisible(TRUE),
+    .package = "dsImaging")
+  profile <- list(name = "demo_ct_firstorder_v1", bin_width = 25)
+  effective <- dsImaging:::.effective_radiomics_profile(profile, snapshot = TRUE)
+  testthat::local_mocked_bindings(.get_profile_path = function(...)
+    stop("Mutable administrator profile was consulted"), .package = "dsImaging")
   images <- file.path(root, "images")
   masks <- file.path(root, "masks")
   dir.create(images)
   dir.create(masks)
   generation_spec <- list(
     segmenter = list(provider = "existing_mask_asset", mask_asset = "masks"),
-    profile = list(name = "demo_ct_firstorder_v1", bin_width = 25),
+    profile = profile, profile_signature = effective$effective_settings_hash,
+    profile_snapshot = dsImaging:::.radiomics_snapshot_config(effective),
     dataset_context = list(sealed = TRUE))
   generation <- list(
     generation_id = generation_id, dataset_id = "lung", state = "RUNNING",

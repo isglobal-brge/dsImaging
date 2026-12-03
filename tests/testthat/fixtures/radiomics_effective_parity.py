@@ -73,7 +73,8 @@ def main():
         for case in cases:
             name = case["name"]
             output = root / name
-            env = dict(os.environ, DSHPC_CFG_SETTINGS_SHA256=case["sha256"],
+            env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1",
+                       DSHPC_CFG_SETTINGS_SHA256=case["sha256"],
                        PYTHONPATH=args.python_dir)
             result = subprocess.run([
                 sys.executable, str(Path(args.python_dir) / "dsimaging_extract.py"),

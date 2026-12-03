@@ -184,9 +184,18 @@ test_that("collection scans use snapshot IDs and persist the execution unit", {
     scan$generation_id, first, dataset_id, list(),
     scan$content_hashes[first])
   expect_identical(initial$submitted, 1L)
+  testthat::local_mocked_bindings(.get_profile_path = function(...)
+    stop("Mutable administrator profiles must not be reread by queued work."),
+    .package = "dsImaging")
   expect_invisible(dsImaging:::.drip_feed_next_batch(
     scan$generation_id, dataset_id))
   expect_length(submitted_units, length(ids))
+  for (submitted in submitted_specs) {
+    config <- Filter(function(step) identical(step$type, "extract"),
+      submitted$steps)[[1L]]$config
+    expect_identical(config$settings_file, contract$profile_snapshot$settings_file)
+    expect_identical(config$settings_sha256, contract$profile_snapshot$settings_sha256)
+  }
   expect_true(all(vapply(submitted_units, identical, logical(1),
     unit_selection)))
   expect_true(all(vapply(submitted_specs, function(spec) {
