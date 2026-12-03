@@ -65,6 +65,13 @@
     stop("An admitted foundation-model asset is required.", call. = FALSE)
   }
   profile <- .imaging_evaluation_id(provenance$profile)
+  valid_hash <- function(value) is.character(value) && length(value) == 1L &&
+    !is.na(value) && grepl("^[0-9a-f]{64}$", value)
+  if (!valid_hash(provenance$model_content_sha256) ||
+      !valid_hash(provenance$preprocessing_sha256)) {
+    stop("Portable foundation-model and preprocessing identities are required.",
+         call. = FALSE)
+  }
   data <- .read_feature_asset(asset, authorized$dataset_id, resolved = authorized)
   .assert_feature_asset_privacy(data, authorized, "Foundation-model evaluation")
   roster <- .validate_imaging_privacy_roster(authorized$privacy_roster)
@@ -84,8 +91,8 @@
     sample_id = unname(ids[index]), asset_sha256 = .imaging_evaluation_hash(data),
     provenance_sha256 = .imaging_evaluation_hash(provenance),
     profile = profile, standin = isTRUE(provenance$standin),
-    model_manifest_sha256 = provenance$model_manifest_sha256 %||% NULL,
-    preprocessing_sha256 = provenance$preprocessing_sha256 %||% NULL)
+    model_content_sha256 = provenance$model_content_sha256,
+    preprocessing_sha256 = provenance$preprocessing_sha256)
 }
 
 .imaging_evaluation_column <- function(data, column, binary = FALSE) {
@@ -180,7 +187,7 @@ imaging_evaluation_register <- function(handle_symbol, evaluation_id, risk_asset
   roster <- .validate_imaging_privacy_roster(authorized$privacy_roster)
   patient_ids <- unname(roster$privacy_ids[match(risk$sample_id, roster$sample_ids)])
   public <- list(protocol_id = protocol_id, profile = risk$profile,
-    standin = risk$standin, model_manifest_sha256 = risk$model_manifest_sha256,
+    standin = risk$standin, model_content_sha256 = risk$model_content_sha256,
     preprocessing_sha256 = risk$preprocessing_sha256,
     cutpoint = as.numeric(cutpoint), eligibility = eligibility, time_unit = time_unit,
     survival_available = survival_available,

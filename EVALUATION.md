@@ -31,6 +31,12 @@ asset digest, provenance digest, collection seal, eligibility, threshold, public
 protocol/model identity and disclosure policy. AUC-only studies can set both
 `time_col` and `event_col` to `NULL` and use `eligibility="complete"`.
 
+The portable `model_content_sha256` covers architecture, encoder/head content and
+risk definition; `preprocessing_sha256` pins the profile. Both are required for
+cross-site comparability. Installation-manifest hashes include local source URLs
+and download dates and therefore remain only in the private provenance digest.
+They cannot define the cross-site statistical estimand.
+
 The site must use stable, consistent patient privacy identifiers across imaging
 dataset aliases. Cross-dataset patient identity cannot be inferred if an
 administrator deliberately assigns incompatible IDs. No analyst API controls

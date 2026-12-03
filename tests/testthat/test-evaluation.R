@@ -18,6 +18,7 @@
     kind = "embedding_table", path_or_root = risk_path, visibility = "global",
     collection_seal = strrep("a", 64),
     provenance = list(runner = "foundation_model", profile = "pai_ct_synthetic_v1",
+      model_content_sha256 = strrep("d", 64), preprocessing_sha256 = strrep("e", 64),
       standin = TRUE))
   dsImaging:::.asset_db_close(db)
   outcomes <- data.frame(sample_id = ids,
@@ -169,6 +170,28 @@ test_that("each release reauthorizes the source handle and immutable risk asset"
   expect_error(.evaluation_get(fixture), "unavailable or unauthorized")
   rm("img", envir = fixture$env)
   expect_error(.evaluation_get(fixture), "unavailable or unauthorized")
+})
+
+test_that("public estimand identity uses model content rather than local bundle paths", {
+  withr::local_options(list(dsimaging.asset_db = tempfile(fileext = ".sqlite")))
+  first <- .evaluation_fixture()
+  .evaluation_register_fixture(first)
+  first_result <- .evaluation_get(first)
+  # Independent site database and patient namespace, same portable model.
+  withr::local_options(list(dsimaging.asset_db = tempfile(fileext = ".sqlite")))
+  second <- .evaluation_fixture(dataset = "another.site")
+  db <- dsImaging:::.asset_db_connect()
+  provenance <- list(runner = "foundation_model", profile = "pai_ct_synthetic_v1",
+    model_content_sha256 = strrep("d", 64), preprocessing_sha256 = strrep("e", 64),
+    standin = TRUE, model_manifest_sha256 = strrep("9", 64),
+    local_bundle_path = "/private/site2/bundles")
+  DBI::dbExecute(db, "UPDATE assets SET provenance_json = ? WHERE asset_id = ?",
+    params = list(as.character(jsonlite::toJSON(provenance, auto_unbox = TRUE)), second$asset))
+  dsImaging:::.asset_db_close(db)
+  .evaluation_register_fixture(second)
+  second_result <- .evaluation_get(second)
+  expect_identical(first_result$estimand_id, second_result$estimand_id)
+  expect_false(any(grepl("/private/|model_manifest", unlist(second_result))))
 })
 
 test_that("Pai eligibility freezes notebook 730-day boundary for all estimands", {
