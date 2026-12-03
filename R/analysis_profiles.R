@@ -41,15 +41,14 @@ list_imaging_radiomics_profiles <- function() {
     profiles <- c(profiles, sub("\\.yaml$", "", list.files(admin_dir, "\\.yaml$")))
   }
 
-  setdiff(unique(profiles), "voxel_map_firstorder_v1")
+  unique(profiles)
 }
 
 #' Get a radiomics profile path
 #' @keywords internal
 .get_profile_path <- function(profile_name) {
   if (!is.character(profile_name) || length(profile_name) != 1L ||
-      is.na(profile_name) || !grepl("^[a-zA-Z0-9_]+$", profile_name) ||
-      identical(profile_name, "voxel_map_firstorder_v1")) return(NULL)
+      is.na(profile_name) || !grepl("^[a-zA-Z0-9_]+$", profile_name)) return(NULL)
 
   # Admin override
   admin_path <- file.path(.imaging_analysis_option("home", "/var/lib/dsimaging"),
@@ -122,8 +121,8 @@ read_radiomics_profile <- function(profile_name) {
   document <- yaml::read_yaml(path, eval.expr = FALSE)
   if (!is.list(document) || is.null(names(document)) ||
       anyDuplicated(names(document)) ||
-      any(!names(document) %in% c("setting", "imageType", "featureClass"))) {
-    stop("Unsupported radiomics profile document; voxel maps are unavailable.",
+      any(!names(document) %in% c("setting", "voxelSetting", "imageType", "featureClass"))) {
+    stop("Unsupported radiomics profile document.",
       call. = FALSE)
   }
   for (field in c("setting", "imageType", "featureClass")) {
@@ -134,17 +133,49 @@ read_radiomics_profile <- function(profile_name) {
     }
     document[[field]] <- value
   }
+  overrides <- profile$parameters %||% list()
+  for (section in names(overrides)) {
+    if (section %in% c("imageType", "featureClass")) {
+      document[section] <- overrides[section]
+    } else for (key in names(overrides[[section]])) {
+      document[[section]][key] <- overrides[[section]][key]
+    }
+  }
   if (any(c("voxelBased", "kernelRadius") %in% names(document$setting))) {
-    stop("Voxel radiomics is unavailable in this release.", call. = FALSE)
+    stop("Use voxel_based and voxelSetting, not voxel keys in setting.", call. = FALSE)
+  }
+  voxel <- profile$voxel_based %||% !is.null(document$voxelSetting)
+  if (voxel) {
+    document$voxelSetting <- utils::modifyList(list(kernelRadius = 2L,
+      maskedKernel = TRUE, initValue = 0, voxelBatch = 256L),
+      document$voxelSetting %||% list(), keep.null = TRUE)
+    aliases <- c(kernel_radius = "kernelRadius", masked_kernel = "maskedKernel",
+      init_value = "initValue", voxel_batch = "voxelBatch")
+    for (field in names(aliases)) if (!is.null(profile[[field]]))
+      document$voxelSetting[[aliases[[field]]]] <- profile[[field]]
+    if (is.nan(document$voxelSetting$initValue)) document$voxelSetting$initValue <- "nan"
+    .imaging_validate_voxel_options(document$voxelSetting)
+  } else {
+    if (any(c("kernel_radius", "masked_kernel", "init_value", "voxel_batch") %in% names(profile)))
+      stop("Voxel controls require voxel_based = TRUE.", call. = FALSE)
+    document$voxelSetting <- NULL
   }
   setting_names <- c("bin_width" = "binWidth", "force2D" = "force2D",
     "normalize" = "normalize")
+  if ("binWidth" %in% names(overrides$setting) && !"binCount" %in% names(overrides$setting))
+    document$setting$binCount <- NULL
+  if ("binCount" %in% names(overrides$setting) && !"binWidth" %in% names(overrides$setting))
+    document$setting$binWidth <- NULL
   for (field in names(setting_names)) {
     if (!is.null(profile[[field]])) {
       document$setting[[setting_names[[field]]]] <- profile[[field]]
     }
   }
   if (!is.null(profile$bin_width)) document$setting$binCount <- NULL
+  if (!is.null(profile$bin_count)) {
+    document$setting$binCount <- profile$bin_count
+    document$setting$binWidth <- NULL
+  }
   if (!is.null(profile$resampled_spacing)) {
     document$setting$resampledPixelSpacing <- as.list(as.numeric(strsplit(
       profile$resampled_spacing, ",", fixed = TRUE)[[1L]]))
@@ -217,9 +248,19 @@ read_radiomics_profile <- function(profile_name) {
       if (!is.null(profile[[field]])) options[[setting_names[[field]]]] <- NULL
     }
     if (!is.null(profile$bin_width)) options$binCount <- NULL
+    if (!is.null(profile$bin_count)) { options$binCount <- NULL; options$binWidth <- NULL }
+    # Explicit general overrides win over inherited filter-local values. An
+    # explicit imageType mapping is itself authoritative and is kept intact.
+    if (is.null(overrides$imageType)) for (field in names(overrides$setting))
+      options[[field]] <- NULL
+    if (is.null(overrides$imageType) && any(c("binWidth", "binCount") %in% names(overrides$setting))) {
+      options$binWidth <- NULL; options$binCount <- NULL
+    }
     if (!is.null(profile$resampled_spacing)) options$resampledPixelSpacing <- NULL
     document$imageType[[key]] <- normalize_settings(options)
   }
+  if (voxel && any(c("shape", "shape2D") %in% names(document$featureClass)))
+    stop("PyRadiomics shape classes are region descriptors and have no voxel implementation.", call. = FALSE)
   if ("LoG" %in% names(document$imageType) &&
       is.null(document$imageType$LoG$sigma) && is.null(document$setting$sigma)) {
     stop("LoG requires sigma values in the administrator profile.", call. = FALSE)
@@ -240,6 +281,14 @@ read_radiomics_profile <- function(profile_name) {
   json <- paste0('{"schema_version":1,"pyradiomics":',
     .radiomics_json_value(document$pyradiomics), ',"selected_features":',
     jsonlite::toJSON(document$selected_features, auto_unbox = FALSE), "}")
+  if (!is.null(parameters$voxelSetting)) {
+    document$schema_version <- 2L
+    document$voxel_based <- TRUE
+    document$map_geometry <- "source_nearest"
+    json <- paste0('{"schema_version":2,"voxel_based":true,"map_geometry":"source_nearest","pyradiomics":',
+      .radiomics_json_value(parameters), ',"selected_features":',
+      jsonlite::toJSON(document$selected_features, auto_unbox = FALSE), "}")
+  }
   hash <- digest::digest(charToRaw(json), algo = "sha256", serialize = FALSE)
   path <- if (isTRUE(snapshot)) tryCatch(
     suppressWarnings(.snapshot_effective_radiomics(json, hash)),
@@ -250,8 +299,10 @@ read_radiomics_profile <- function(profile_name) {
 }
 
 .radiomics_snapshot_config <- function(effective) {
-  list(settings_file = effective$settings_file,
+  out <- list(settings_file = effective$settings_file,
     settings_sha256 = effective$effective_settings_hash)
+  if (isTRUE(effective$document$voxel_based)) out$voxel_limits <- .imaging_voxel_limits()
+  out
 }
 
 .validate_radiomics_settings_file <- function(path) {
@@ -263,6 +314,12 @@ read_radiomics_profile <- function(profile_name) {
   container <- receipt$container
   code <- paste("import json, sys", "from radiomics import featureextractor",
     "document = json.load(sys.stdin)",
+    "v = document['pyradiomics'].get('voxelSetting', {})",
+    "if v.get('initValue') == 'nan': v['initValue'] = float('nan')",
+    "import importlib",
+    "types = document['pyradiomics'].get('imageType', {})",
+    "if 'LBP2D' in types: importlib.import_module('skimage')",
+    "if 'LBP3D' in types: [importlib.import_module(x) for x in ('scipy', 'trimesh')]",
     "featureextractor.RadiomicsFeatureExtractor(document['pyradiomics'])", sep = "\n")
   if (!is.null(container)) {
     runtime <- receipt$container_runtime

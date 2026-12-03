@@ -24,7 +24,7 @@
     "per_image_result", "wsi_root", "dicom_series_root", "rt_struct_root",
     "rt_dose_file", "rt_plan_file", "rt_seg_root", "dose_table",
     "qc_table", "qc_visual_asset", "embedding_table", "wsi_tile_root",
-    "registration_root", "multimodal_ref"
+    "registration_root", "multimodal_ref", "voxel_map_root"
   )
   if (!is.character(kind) || length(kind) != 1L || is.na(kind) ||
       !kind %in% allowed) {

@@ -15,6 +15,9 @@ imagingPlanCheckDS <- function(request_encoded) {
   profile <- .imaging_profile_spec(req$profile %||% list(name = "aerts_signature_v2"))
   effective <- tryCatch(.effective_radiomics_profile(profile, snapshot = FALSE),
                         error = function(e) NULL)
+  if (!is.null(effective) && isTRUE(effective$document$voxel_based))
+    effective <- tryCatch(.effective_radiomics_profile(profile, snapshot = TRUE),
+                          error = function(e) NULL)
   ids <- unique(c("radiomics-cpu", .imaging_capabilities_for_segmenter(segmenter)))
   rows <- lapply(ids, .imaging_capability_status)
   truth <- function(field) all(vapply(rows, function(row) isTRUE(row[[field]]), logical(1)))

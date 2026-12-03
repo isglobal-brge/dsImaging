@@ -139,7 +139,7 @@
                                                       runner = NULL) {
   feature_kinds <- c("radiomics_collection", "feature_table", "qc_table",
     "dose_table", "embedding_table")
-  mapped_kinds <- c("image_root", "mask_root", "qc_visual_asset", "wsi_tile_root")
+  mapped_kinds <- c("image_root", "mask_root", "qc_visual_asset", "wsi_tile_root", "voxel_map_root")
   if (!asset_type %in% c(feature_kinds, mapped_kinds)) {
     stop("Imaging publication type is not supported.", call. = FALSE)
   }
@@ -175,6 +175,8 @@
   if (asset_type %in% mapped_kinds) {
     .assert_mapped_imaging_output(output_dir, asset_type,
                                   admission$roster, config, runner)
+    if (identical(asset_type, "voxel_map_root"))
+      .imaging_voxel_manifest(output_dir, config$settings_sha256, admission$roster$sample_ids)
     return(invisible(collection_seal))
   }
 

@@ -53,6 +53,15 @@ imagingReferenceDS <- function(handle_symbol, asset = "images") {
     asset, authorized = authorized)
   if (is.null(selected) || !identical(selected$status, "active"))
     stop("Imaging reference asset is unavailable.", call. = FALSE)
+  if (identical(selected$kind, "voxel_map_root")) {
+    selected$voxel_manifest <- tryCatch(suppressWarnings(.imaging_voxel_manifest(selected$path_or_root,
+      sample_ids = authorized$privacy_roster$sample_ids, verify_values = FALSE)),
+      error = function(e) stop("Voxel map reference is unavailable.", call. = FALSE))
+    return(list(kind = selected$kind, asset = selected, records = NULL,
+      identity = compute_derivation_hash(contract = "reference-voxel-v1",
+        seal = authorized$collection_seal, asset = selected$asset_id,
+        derivation_hash = selected$derivation_hash, manifest = selected$voxel_manifest)))
+  }
   list(kind = selected$kind, asset = selected, records = NULL,
     identity = compute_derivation_hash(contract = "reference-derived-v1",
       seal = authorized$collection_seal, asset = selected$asset_id,

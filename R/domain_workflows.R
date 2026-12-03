@@ -95,6 +95,7 @@ imagingProcessRadiomicsAssetDS <- function(request_encoded) {
   runtime_identity <- .imaging_runtime_identity(unit_selection)
   effective_profile <- .effective_radiomics_profile(profile, snapshot = TRUE)
   profile_signature <- effective_profile$effective_settings_hash
+  output_kind <- .imaging_radiomics_kind(effective_profile)
 
   worker_assets <- c(image_asset, mask_asset)
   worker_manifest <- .imaging_worker_manifest(
@@ -116,7 +117,7 @@ imagingProcessRadiomicsAssetDS <- function(request_encoded) {
   existing <- find_asset_by_hash(dataset_id, hash, collection_seal)
   if (!is.null(existing)) {
     return(.imaging_reuse_handle(existing, dataset_id, owner_env,
-      output_asset_kind = "feature_table", derivation_hash = hash,
+      output_asset_kind = output_kind, derivation_hash = hash,
       collection_seal = collection_seal))
   }
 
@@ -130,7 +131,7 @@ imagingProcessRadiomicsAssetDS <- function(request_encoded) {
   config$dataset_id <- worker_dataset_id
   config$worker_context <- .imaging_worker_context_file(worker_dataset_id)
   publish_step <- .imaging_step_publish_asset(dataset_id, "radiomics",
-    asset_type = "feature_table", publish_kind = "imaging_radiomics_asset")
+    asset_type = output_kind, publish_kind = "imaging_radiomics_asset")
   publish_step$alias <- .imaging_safe_name(req$alias, "alias", required = FALSE)
   publish_step$runner <- "pyradiomics_extract"
   publish_step$config <- config
@@ -149,7 +150,7 @@ imagingProcessRadiomicsAssetDS <- function(request_encoded) {
       .imaging_step_safe_summary()
     ))
   .imaging_submit_job(.imaging_enrich_job_resources(job), owner_env,
-    dataset_id, worker_dataset_id, "feature_table", hash,
+    dataset_id, worker_dataset_id, output_kind, hash,
     unit_selection = unit_selection, collection_seal = collection_seal)
 }
 
@@ -260,6 +261,7 @@ imagingProcessSegmentAndExtractDS <- function(request_encoded) {
     c("radiomics-cpu", .imaging_capabilities_for_segmenter(segmenter)))
   effective_profile <- .effective_radiomics_profile(profile, snapshot = TRUE)
   profile_signature <- effective_profile$effective_settings_hash
+  output_kind <- .imaging_radiomics_kind(effective_profile)
 
   existing_mask <- identical(
     segmenter$provider, "existing_mask_asset")
@@ -297,7 +299,7 @@ imagingProcessSegmentAndExtractDS <- function(request_encoded) {
   existing <- find_asset_by_hash(dataset_id, full_hash, collection_seal)
   if (!is.null(existing)) {
     return(.imaging_reuse_handle(existing, dataset_id, owner_env,
-      output_asset_kind = "feature_table", derivation_hash = full_hash,
+      output_asset_kind = output_kind, derivation_hash = full_hash,
       collection_seal = collection_seal))
   }
 
@@ -349,7 +351,7 @@ imagingProcessSegmentAndExtractDS <- function(request_encoded) {
   extract_config$dataset_id <- worker_dataset_id
   extract_config$worker_context <- worker_context
   radiomics_publish_step <- .imaging_step_publish_asset(dataset_id, "radiomics",
-    asset_type = "feature_table", publish_kind = "imaging_radiomics_asset")
+    asset_type = output_kind, publish_kind = "imaging_radiomics_asset")
   radiomics_publish_step$runner <- "pyradiomics_extract"
   radiomics_publish_step$config <- extract_config
   radiomics_publish_step$derivation_hash <- full_hash
@@ -366,7 +368,7 @@ imagingProcessSegmentAndExtractDS <- function(request_encoded) {
     tags = c("segment_and_extract", dataset_id, segmenter$provider, profile$name),
     visibility = visibility, steps = steps)
   .imaging_submit_job(.imaging_enrich_job_resources(job), owner_env,
-    dataset_id, worker_dataset_id, "feature_table", full_hash,
+    dataset_id, worker_dataset_id, output_kind, full_hash,
     unit_selection = unit_selection, collection_seal = collection_seal)
 }
 
@@ -479,7 +481,7 @@ imagingRecoverWorkflowDS <- function(tracking_id, handle_symbol = "img") {
                                                 owner_env) {
   tracking_id <- .imaging_tracking_id(tracking_id)
   generation <- .imaging_generation_for_tracking(tracking_id)
-  if (!identical(as.character(generation$kind), "radiomics_collection") ||
+  if (!as.character(generation$kind) %in% c("radiomics_collection", "voxel_map_root") ||
       !identical(as.character(generation$visibility), "global")) {
     stop("Shared imaging workflow is unavailable.", call. = FALSE)
   }
@@ -1338,19 +1340,23 @@ imagingListProfilesDS <- function() {
 .imaging_profile_spec <- function(profile, check_exists = TRUE) {
   allowed <- c("name", "bin_width", "force2D", "normalize",
     "resampled_spacing", "feature_classes", "image_types",
-    "selected_features")
+    "selected_features", "bin_count", "voxel_based", "kernel_radius",
+    "masked_kernel", "init_value", "voxel_batch", "parameters")
   profile <- .imaging_allowed_list(profile, allowed, "profile")
   name <- .imaging_safe_name(profile$name, "profile name")
-  if (identical(name, "voxel_map_firstorder_v1")) {
-    stop("Voxel radiomics is unavailable in this release.", call. = FALSE)
-  }
   if (isTRUE(check_exists) && is.null(.get_profile_path(name))) {
     stop("Unknown radiomics profile.", call. = FALSE)
   }
   out <- list(name = name)
+  if (!is.null(profile$parameters)) out$parameters <- .imaging_radiomics_parameters(profile$parameters)
+  for (field in c("bin_count", "kernel_radius", "voxel_batch"))
+    if (!is.null(profile[[field]])) out[[field]] <- .imaging_scalar_number(
+      profile[[field]], field, min = 1, integer = TRUE)
+  if (!is.null(profile$init_value)) out$init_value <- if (identical(profile$init_value, "nan"))
+    "nan" else .imaging_scalar_number(profile$init_value, "init_value")
   if (!is.null(profile$bin_width)) out$bin_width <- .imaging_scalar_number(
     profile$bin_width, "bin_width", min = .Machine$double.eps, max = 1e6)
-  for (field in c("force2D", "normalize")) {
+  for (field in c("force2D", "normalize", "voxel_based", "masked_kernel")) {
     if (!is.null(profile[[field]])) {
       out[[field]] <- .imaging_scalar_logical(profile[[field]], field)
     }

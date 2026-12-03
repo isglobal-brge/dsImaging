@@ -4,7 +4,7 @@ test_that("bundled profiles are listed", {
   expect_true("ibsi_ct_3d_v1" %in% profiles)
   expect_true("ibsi_mr_3d_v1" %in% profiles)
   expect_true("ibsi_force2d_v1" %in% profiles)
-  expect_false("voxel_map_firstorder_v1" %in% profiles)
+  expect_true("voxel_map_firstorder_v1" %in% profiles)
   expect_true("aerts_signature_v1" %in% profiles)
   expect_true("aerts_signature_v2" %in% profiles)
 })

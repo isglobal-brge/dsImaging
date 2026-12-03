@@ -37,7 +37,10 @@ def _find_mask_from_manifest(input_dir, sample_id):
         sample_entry = manifest.get("samples", {}).get(sample_id)
         if sample_entry and sample_entry.get("primary_mask"):
             root = os.path.realpath(input_dir)
-            mask = os.path.realpath(sample_entry["primary_mask"])
+            mask = sample_entry["primary_mask"]
+            if not os.path.isabs(mask):
+                mask = os.path.join(root, mask)
+            mask = os.path.realpath(mask)
             if os.path.commonpath([root, mask]) == root and os.path.isfile(mask):
                 return mask
     except Exception:
@@ -56,23 +59,35 @@ def load_effective_profile(settings_path, expected_sha256):
     if hashlib.sha256(payload).hexdigest() != expected_sha256:
         raise ValueError("Effective radiomics profile checksum mismatch")
     document = json.loads(payload)
-    if not isinstance(document, dict) or set(document) != {
-        "schema_version", "pyradiomics", "selected_features"
-    } or document["schema_version"] != 1:
+    keys = {"schema_version", "pyradiomics", "selected_features"}
+    voxel = document.get("schema_version") == 2
+    if voxel:
+        keys.update(("voxel_based", "map_geometry"))
+        if document.get("voxel_based") is not True or document.get("map_geometry") != "source_nearest":
+            raise ValueError("Invalid voxel map contract")
+    if not isinstance(document, dict) or set(document) != keys or document["schema_version"] not in (1, 2):
         raise ValueError("Unsupported effective radiomics profile schema")
     parameters = document["pyradiomics"]
-    if not isinstance(parameters, dict) or set(parameters) != {
-        "setting", "imageType", "featureClass"
-    }:
+    sections = {"setting", "imageType", "featureClass"}
+    if voxel:
+        sections.add("voxelSetting")
+    if not isinstance(parameters, dict) or set(parameters) != sections:
         raise ValueError("Unsupported PyRadiomics configuration")
     if any(key in parameters["setting"] for key in ("voxelBased", "kernelRadius")):
-        raise ValueError("Voxel radiomics is unavailable")
+        raise ValueError("Voxel controls belong in voxelSetting")
+    if voxel:
+        from dsimaging_voxel import validate_options
+        validate_options(parameters)
+        if parameters["voxelSetting"]["initValue"] == "nan":
+            parameters["voxelSetting"]["initValue"] = float("nan")
     selected = document["selected_features"]
     if not isinstance(selected, list) or not all(isinstance(x, str) for x in selected):
         raise ValueError("Invalid selected feature specification")
     from radiomics import featureextractor
     # This constructor uses the package's official pykwalify parameter schema.
     extractor = featureextractor.RadiomicsFeatureExtractor(parameters)
+    extractor.dsimaging_voxel_based = voxel
+    extractor.dsimaging_parameters = parameters
     return extractor, selected
 
 
@@ -157,6 +172,11 @@ def main():
         sys.exit(1)
     if selected_features:
         print(f"  Selected features: {', '.join(selected_features)}")
+    if extractor.dsimaging_voxel_based:
+        from dsimaging_voxel import extract_maps
+        extract_maps(pairs, extractor, selected_features, args.output, settings_sha256,
+                     cfg("voxel_limits"))
+        return
 
     results = []
     failures = 0

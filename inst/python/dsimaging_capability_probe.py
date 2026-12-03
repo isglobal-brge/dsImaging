@@ -69,7 +69,7 @@ def smoke(kind, torch_variant):
         sitk.WriteImage(image, path)
         assert np.array_equal(sitk.GetArrayFromImage(sitk.ReadImage(path)), array)
         output = {"sample_id": ["synthetic"], "value": [1.0]}
-        if kind == "radiomics-parquet-v1":
+        if kind == "radiomics-parquet-voxel-v2":
             from radiomics import featureextractor
             extractor = featureextractor.RadiomicsFeatureExtractor({
                 "setting": {"binWidth": 25.0}, "imageType": {"Original": {}},
@@ -77,6 +77,19 @@ def smoke(kind, torch_variant):
             result = extractor.execute(image, mask)
             assert abs(float(result["original_firstorder_Mean"]) - float(array[mask_array == 1].mean())) < 1e-8
             output["value"] = [float(result["original_firstorder_Energy"])]
+            from dsimaging_voxel import nifti_values
+            voxel = featureextractor.RadiomicsFeatureExtractor({
+                "setting": {"binWidth": 25}, "imageType": {"Original": {}},
+                "featureClass": {"firstorder": ["Mean"]},
+                "voxelSetting": {"kernelRadius": 1, "maskedKernel": True,
+                                 "initValue": 0, "voxelBatch": 8}})
+            maps = voxel.execute(image, mask, voxelBased=True)
+            feature_map = maps["original_firstorder_Mean"]
+            assert isinstance(feature_map, sitk.Image)
+            assert abs(float(feature_map[2, 2, 2]) - float(array[1:4, 1:4, 1:4].mean())) < 1e-8
+            map_path = os.path.join(temporary, "map.nii.gz")
+            sitk.WriteImage(feature_map, map_path)
+            assert np.isfinite(nifti_values(map_path)).all()
         elif kind == "threshold-nifti-v1":
             from dsimaging_seg_ct_threshold import segment_image
             air = np.zeros((12, 12, 12), dtype=np.float32)

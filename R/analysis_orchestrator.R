@@ -109,6 +109,7 @@
   # Build processor identity for derivation hashing
   processor <- paste0(segmenter$provider, "_", segmenter$task %||% "default")
   effective_profile <- .effective_radiomics_profile(profile, snapshot = TRUE)
+  output_kind <- .imaging_radiomics_kind(effective_profile, "radiomics_collection")
   profile_signature <- effective_profile$effective_settings_hash
   if (!is.null(expected_effective_settings_fingerprint) &&
       !identical(expected_effective_settings_fingerprint, profile_signature)) {
@@ -153,7 +154,7 @@
   all_sample_ids <- admission$sample_ids
   total_n <- length(all_sample_ids)
   tracking <- .imaging_tracking_create(
-    "radiomics_collection", collection_hash)
+    output_kind, collection_hash)
   tracking_id <- tracking$tracking_id
   tracking_established <- FALSE
   on.exit({
@@ -181,7 +182,7 @@
 
   gen_result <- claim_or_reuse_generation(
     dataset_id = dataset_id,
-    kind = "radiomics_collection",
+    kind = output_kind,
     derivation_hash = collection_hash,
     collection_seal = collection_seal,
     visibility = visibility,
@@ -921,8 +922,11 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
   dir.create(output_root, recursive = TRUE, showWarnings = FALSE)
 
   selected_features <- .generation_selected_features(gen)
-  feature_table <- .write_collection_feature_table(completed, output_root,
-    selected_features = selected_features, roster = generation_roster)
+  profile_spec <- jsonlite::fromJSON(gen$spec_json, simplifyVector = FALSE)
+  feature_table <- if (identical(gen$kind, "voxel_map_root")) {
+    .imaging_collect_voxel_maps(completed, output_root, profile_spec, generation_roster)
+  } else .write_collection_feature_table(completed, output_root,
+      selected_features = selected_features, roster = generation_roster)
 
   # Write collection manifest
   manifest <- list(
@@ -1088,6 +1092,25 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
   gen <- get_generation(generation_id)
   if (is.null(gen)) return(0L)
   selected_features <- .generation_selected_features(gen)
+  if (identical(gen$kind, "voxel_map_root")) {
+    completed <- get_generation_items(generation_id, status = "completed")
+    spec <- jsonlite::fromJSON(gen$spec_json, simplifyVector = FALSE)
+    requeued <- 0L
+    for (i in seq_len(nrow(completed))) {
+      valid <- tryCatch({
+        .imaging_voxel_manifest(dirname(completed$artifact_relpath[[i]]),
+          spec$profile_signature, completed$sample_id[[i]], verify_values = FALSE)
+        TRUE
+      }, error = function(e) FALSE)
+      if (!valid) {
+        record_item_status(generation_id, completed$sample_id[[i]], "pending",
+          error = "Voxel map integrity validation failed")
+        requeued <- requeued + 1L
+      }
+    }
+    if (requeued) reconcile_generation_counters(generation_id)
+    return(requeued)
+  }
   if (length(selected_features) == 0) return(0L)
   if (!requireNamespace("arrow", quietly = TRUE))
     stop("arrow package required to validate radiomics feature artifacts.",
@@ -1169,6 +1192,12 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
 #' Missing required columns in a radiomics artifact
 #' @keywords internal
 .missing_artifact_features <- function(path, required_cols) {
+  if (identical(basename(path), "dsimaging_output_manifest.json")) {
+    doc <- tryCatch(.imaging_voxel_manifest(dirname(path), verify_values = FALSE),
+      error = function(e) NULL)
+    return(if (is.null(doc)) required_cols else
+      setdiff(required_cols, c("sample_id", names(doc$samples[[1L]]$maps))))
+  }
   required_cols <- as.character(unlist(required_cols, use.names = FALSE))
   required_cols <- required_cols[nzchar(required_cols)]
   if (length(required_cols) == 0) return(character(0))

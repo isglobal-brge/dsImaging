@@ -81,14 +81,17 @@ test_that("effective public hashes include output selection and exclude private 
   expect_false(any(grepl("/|\\\\", unlist(first))))
 })
 
-test_that("voxel maps are unadvertised and unsupported requests fail closed", {
-  expect_false("voxel_map_firstorder_v1" %in% list_radiomics_profiles())
-  expect_error(dsImaging:::.imaging_profile_spec(list(name = "voxel_map_firstorder_v1")),
-    "Voxel radiomics is unavailable")
-  expect_error(dsImaging:::.imaging_profile_spec(list(name = "demo_ct_firstorder_v1",
-    voxel_based = TRUE)), "unsupported field")
-  expect_error(dsImaging:::.imaging_profile_spec(list(name = "demo_ct_firstorder_v1",
-    kernel_radius = 1)), "unsupported field")
+test_that("voxel profiles are reinstated and their controls are sealed", {
+  expect_true("voxel_map_firstorder_v1" %in% list_radiomics_profiles())
+  base <- dsImaging:::.effective_radiomics_profile(list(name = "voxel_map_firstorder_v1"))
+  expect_true(base$document$voxel_based)
+  expect_equal(base$document$pyradiomics$voxelSetting$kernelRadius, 2)
+  changed <- dsImaging:::.effective_radiomics_profile(list(name = "voxel_map_firstorder_v1",
+    kernel_radius = 1, masked_kernel = FALSE, init_value = "nan", voxel_batch = 7L))
+  expect_false(identical(base$effective_settings_hash, changed$effective_settings_hash))
+  expect_identical(changed$document$pyradiomics$voxelSetting$initValue, "nan")
+  expect_error(dsImaging:::.effective_radiomics_profile(list(name = "demo_ct_firstorder_v1",
+    kernel_radius = 1)), "invalid")
 })
 
 test_that("effective extraction matches independent PyRadiomics with sensitive overrides", {

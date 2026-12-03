@@ -138,6 +138,22 @@
     if (!config$sample_id %in% admission$roster$sample_ids ||
         !identical(.imaging_authorized_collection_seal(resolved), gen$collection_seal))
       stop("Radiomics publication sample is not admitted.", call. = FALSE)
+    if (identical(gen$kind, "voxel_map_root")) {
+      .verify_radiomics_snapshot(spec$profile_snapshot)
+      doc <- .imaging_voxel_manifest(root, spec$profile_signature, config$sample_id)
+      selected <- .generation_selected_features(gen)
+      if (length(selected) && !setequal(selected, names(doc$samples[[1L]]$maps)))
+        stop("Voxel feature selection changed.", call. = FALSE)
+      source <- resolved$collection_snapshot$records %||%
+        resolved$handle$collection_snapshot$records
+      record <- Filter(function(x) identical(x$sample_id, config$sample_id), source)
+      if (length(record) != 1L ||
+          !identical(doc$samples[[1L]]$source_sha256, record[[1L]]$content_hash) ||
+          (!is.null(spec$mask_hashes[[config$sample_id]]) &&
+           !identical(doc$samples[[1L]]$mask_sha256, spec$mask_hashes[[config$sample_id]])))
+        stop("Voxel source lineage changed.", call. = FALSE)
+      return(TRUE)
+    }
     tables <- list.files(root, pattern = "[.](csv|parquet)$", full.names = TRUE)
     if (length(tables) != 1L) stop("Radiomics publication table is unavailable.", call. = FALSE)
     table <- if (endsWith(tables, ".parquet")) as.data.frame(.imaging_read_parquet(tables)) else
@@ -186,7 +202,10 @@
       if (per_image) "imaging_generation" else "domain_reference"))
   }
   if (per_image) {
-    table <- list.files(root, pattern = "[.](csv|parquet)$", full.names = TRUE)
+    gen <- get_generation(cfg$generation_id)
+    table <- if (identical(gen$kind, "voxel_map_root"))
+      file.path(root, "dsimaging_output_manifest.json") else
+      list.files(root, pattern = "[.](csv|parquet)$", full.names = TRUE)
     complete_item_atomic(cfg$generation_id, cfg$sample_id, "completed", artifact_relpath = table[[1L]])
     # All children share one opaque generation reference; no per-case asset is
     # made reusable through the logical tracking root.

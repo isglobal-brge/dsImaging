@@ -75,6 +75,11 @@
 .imaging_sdk_runner <- function(name, scripts = .stable_imaging_package_dir("python")) {
   definition <- .imaging_runner_definitions()[[name]]
   if (is.null(definition)) stop("Unsupported imaging runner.", call. = FALSE)
+  if (name == "pyradiomics_extract") {
+    limits <- .imaging_voxel_limits()
+    definition$memory <- limits$memory_mb
+    definition$timeout <- limits$timeout_secs
+  }
   receipt <- .imaging_capability_receipt(.imaging_capabilities_for_runner(name))
   python <- receipt$python %||% file.path(.imaging_analysis_option("venv_root",
     "/var/lib/dsimaging/venvs"), definition$env, "bin", "python")
@@ -99,6 +104,9 @@
     outputs = .imaging_sdk_output_contract(), resources = c(list(
       memory_mb = definition$memory, cpu_slots = definition$cpu), extra_resources), timeout_secs = definition$timeout,
     env = list(MKL_SERVICE_FORCE_INTEL = "0", MKL_THREADING_LAYER = "GNU"))
+  if (name == "pyradiomics_extract") runner$env <- c(runner$env, list(
+    OPENBLAS_NUM_THREADS = "2",
+    OMP_NUM_THREADS = "2", MKL_NUM_THREADS = "2"))
   container <- .imaging_container_config(name, c("-m", "dsimaging_request",
     "--module", definition$module, "--request", "{request_file}", "--output", "{output_dir}"))
   if (!is.null(container)) runner$container <- container

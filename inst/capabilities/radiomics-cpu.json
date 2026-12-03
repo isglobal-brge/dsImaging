@@ -32,6 +32,7 @@
         "dsimaging_dicom_convert.py",
         "dsimaging_embeddings.py",
         "dsimaging_extract.py",
+        "dsimaging_voxel.py",
         "dsimaging_mask_ops.py",
         "dsimaging_preprocess.py",
         "dsimaging_qc_metrics.py",
@@ -40,7 +41,7 @@
         "sitecustomize.py",
         "dsimaging_request.py"
       ],
-      "smoke": "radiomics-parquet-v1",
+      "smoke": "radiomics-parquet-voxel-v2",
       "torch_variant": null,
       "requires_model": false,
       "resources": {

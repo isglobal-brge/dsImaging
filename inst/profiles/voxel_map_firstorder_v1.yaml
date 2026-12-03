@@ -1,0 +1,14 @@
+# Reinstated 0.6.1 profile with the PyRadiomics voxel schema.
+setting:
+  binWidth: 25
+  normalize: false
+  label: 1
+imageType:
+  Original: {}
+featureClass:
+  firstorder: []
+voxelSetting:
+  kernelRadius: 2
+  maskedKernel: true
+  initValue: 0
+  voxelBatch: 256
