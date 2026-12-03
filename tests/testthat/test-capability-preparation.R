@@ -95,3 +95,36 @@ test_that("prepare never downloads Python or implicitly chooses package versions
   expect_error(dsImaging::prepare("radiomics-cpu", python = python, install = TRUE), "prefetched wheelhouse")
   expect_error(dsImaging::prepare("segmentation-cpu", variant = "unknown"), "Unknown capability variant")
 })
+
+test_that("standalone container software validation never enables unvalidated execution", {
+  root <- withr::local_tempdir()
+  engine_dir <- file.path(root, "bin")
+  dir.create(engine_dir)
+  engine <- file.path(engine_dir, "docker")
+  writeLines(c("#!/bin/sh", "exit 99"), engine)
+  Sys.chmod(engine, "0755")
+  withr::local_path(engine_dir)
+  withr::local_options(dsimaging.analysis.home = root, dshpc.home = file.path(root, "hpc"))
+  testthat::local_mocked_bindings(
+    .imaging_validate_capability = function(...) list(installed = TRUE,
+      validated = TRUE, identity = list(python_version = "3.11.2"),
+      files = list(), markers = list()),
+    .register_imaging_analysis_runners = function(...) invisible(TRUE),
+    .imaging_run_admin = function(...) stop("discovery must not run the container engine"),
+    .package = "dsImaging")
+  image <- paste0("registry.example/runner@sha256:", strrep("a", 64))
+  row <- dsImaging::prepare("radiomics-cpu", container = image, enable = TRUE)
+  expect_true(row$configured && row$installed && row$validated)
+  expect_false(row$enabled || row$ready)
+  expect_identical(row$reason_code, "container_execution_unvalidated")
+  receipt <- dsImaging:::.imaging_capability_receipt("radiomics-cpu")
+  expect_false(receipt$enabled)
+  expect_match(row$runtime_fingerprint, "^[a-f0-9]{64}$")
+  expect_error(dsImaging:::.imaging_require_capability("radiomics-cpu"),
+    "container_execution_unvalidated")
+  # Old receipts cannot bypass the route gate by having enabled=TRUE.
+  receipt$enabled <- TRUE
+  dsImaging:::.imaging_capability_write("radiomics-cpu", receipt)
+  expect_false(dsImaging::doctor("radiomics-cpu")$enabled)
+  expect_false(dsImaging::doctor("radiomics-cpu")$ready)
+})

@@ -110,13 +110,18 @@
     (if (is.null(receipt$container)) file.exists(receipt$python %||% "") else
       nzchar(Sys.which(receipt$container_runtime %||% "docker")))
   validated <- installed && .imaging_capability_files_current(receipt)
-  enabled <- !is.null(receipt) && isTRUE(receipt$enabled)
+  # dsHPC 0.4 has no validated mount contract for admitted sources, effective
+  # settings, staging and model roots in standalone runner containers. A smoke
+  # validated image is useful administrator evidence, not execution readiness.
+  container_blocked <- !is.null(receipt$container)
+  enabled <- !container_blocked && !is.null(receipt) && isTRUE(receipt$enabled)
   model_ready <- validated && .imaging_capability_model_current(receipt)
   ready <- validated && enabled && model_ready
   reason <- if (is.null(config)) "manifest_unavailable" else if (isTRUE(config$manifest$reserved))
     "reserved" else if (is.null(receipt)) "not_prepared" else if (!current)
     "manifest_changed" else if (!installed) "not_installed" else if (!validated)
-    "validation_required" else if (!enabled) "disabled" else if (!model_ready)
+    "validation_required" else if (container_blocked) "container_execution_unvalidated" else
+    if (!enabled) "disabled" else if (!model_ready)
     "model_required" else "ready"
   list(id = capability, configured = !is.null(receipt), installed = installed,
     validated = validated, enabled = enabled, model_ready = model_ready, ready = ready,
@@ -272,7 +277,8 @@
 #' @param variant Manifest variant; default is the manifest default.
 #' @param container Optional locally installed image with immutable sha256 digest.
 #' @param container_runtime docker or podman; validation never pulls.
-#' @param enable Enable only after successful validation. Default FALSE.
+#' @param enable Enable a successfully validated host runtime. Default FALSE.
+#'   Standalone runner containers remain disabled on the current dsHPC adapter.
 #' @param model Optional list(provider, task) identifying a verified local model.
 #' @param provision_model Explicitly install that model from its pinned recipe.
 #' @return Administrator doctor report; detailed receipts remain site-local.
@@ -323,7 +329,7 @@ prepare <- function(capability, python = NULL, library = NULL, install = FALSE,
     stop("Model provider/version does not match the capability lock.", call. = FALSE)
   receipt <- c(list(schema_version = 1L, capability = capability,
     variant = config$variant$id, manifest_sha256 = config$sha256,
-    enabled = enable && isTRUE(probe$validated), container = container,
+    enabled = enable && isTRUE(probe$validated) && is.null(container), container = container,
     container_runtime = if (!is.null(container)) container_runtime else NULL,
     requires_model = isTRUE(config$variant$requires_model), model = model_receipt,
     runners = config$variant$runners,

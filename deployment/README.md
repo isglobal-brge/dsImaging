@@ -6,6 +6,11 @@ alone contains over 3 GB of compressed artifacts. Do not infer platform or GPU
 validation from a recipe. The development report records measured R installs and
 existing Python inventory separately.
 
+These platform images run their installed Python as a host runtime inside the
+platform process boundary. They are distinct from standalone dsHPC runner
+containers: the latter remain unready with `container_execution_unvalidated`
+until the adapter supplies a validated input/profile/staging/model mount contract.
+
 Both Opal Rock and Armadillo use `Dockerfile` and the same exported `release.json`.
 Every source archive is generated from a full commit and verified by SHA-256.
 Choose digest-pinned platform base images that already contain the selected R

@@ -64,18 +64,28 @@ resolve a new dependency version. Existing runtime directories are never overwri
 The artifact prefetch tool in `tools/` requires `--download` and enforces a byte
 budget. The separate build lock pins the PyRadiomics/docopt source build tools;
 source builds also need an administrator-supplied C toolchain and Python headers.
-A locally installed container may instead be adopted with
+A locally installed standalone runner container can be inspected with
 `container="registry/image@sha256:<64 hex>", container_runtime="docker"`.
 The container must pass the same offline probe and contain the selected lock;
-validation uses `--pull=never` and `--network=none`. No bundled image digest is
-claimed. GPU validation requires an available approved CUDA device.
+validation uses `--pull=never` and `--network=none`. It remains `enabled=FALSE`
+and `ready=FALSE` with reason `container_execution_unvalidated`, including when
+`enable=TRUE` is requested. The current dsHPC 0.4 adapter has no validated mount
+contract for admitted inputs, effective profiles, staging and model roots.
+Standalone container execution is deferred to that adapter migration. Unattested
+legacy container-image options are rejected, and an attested image cannot enable
+execution by overriding this gate. No bundled image digest is claimed. GPU
+validation requires an available approved CUDA device. Platform flavour images
+execute their installed Python as a host runtime within that platform; this
+standalone runner-container restriction does not disable those host environments.
 
 States are distinct. `configured` means a preparation receipt exists; `installed`
 means the locked runtime was found and its executable remains available;
 `validated` means the pinned manifest and the smoke-tested runtime files are still
 current; `enabled` records administrator approval; `model_ready` requires the
-selected verified model when the variant needs one. `ready` is their execution
-conjunction. Disabled, missing, changed, reserved, and model-missing states have
+selected verified model when the variant needs one. `ready` additionally requires
+a supported execution route. A validated standalone runner container has no
+supported execution route in the current adapter. Disabled, missing, changed,
+reserved, and model-missing states have
 safe reason codes. A runner YAML or a historical `.dsimaging_ready` marker proves
 none of these. Container status is an attestation from the last local-image check;
 run `doctor(validate=TRUE)` after image/runtime changes. For local runtimes, the
