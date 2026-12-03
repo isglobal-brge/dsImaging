@@ -4,7 +4,7 @@
 \alias{.stable_imaging_package_dir}
 \title{Materialise bundled runtime files outside the package install directory}
 \usage{
-.stable_imaging_package_dir(kind)
+.stable_imaging_package_dir(kind, filenames = NULL)
 }
 \description{
 Runner job specs can outlive an R package reinstall. They must therefore not

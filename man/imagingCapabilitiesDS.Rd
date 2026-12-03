@@ -11,6 +11,8 @@ Named list of capabilities.
 }
 \description{
 DataSHIELD AGGREGATE method. Reports only client-safe capability names and
-readiness flags. Filesystem paths, dependency details, scheduler state and
+configured, installed, validated, enabled, model-ready and aggregate readiness
+flags, safe reason codes, and per-capability runtime fingerprints. Discovery does
+not execute Python or start dsHPC. Filesystem paths, dependency details, scheduler state and
 server load errors remain administrator-only.
 }

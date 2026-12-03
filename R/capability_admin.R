@@ -27,6 +27,7 @@
     vapply(unlist(definition$scripts), function(x)
       system.file("python", x, package = "dsImaging"), character(1)),
     system.file("python", "dsimaging_capability_probe.py", package = "dsImaging"))
+  if (!is.null(manifest$model_recipes)) files <- c(files, file.path(dirname(path), manifest$model_recipes))
   if (any(!nzchar(files)) || any(!file.exists(files)))
     stop("Capability manifest closure is incomplete.", call. = FALSE)
   hashes <- unname(vapply(files, digest::digest, character(1), file = TRUE, algo = "sha256"))

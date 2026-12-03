@@ -4,10 +4,10 @@
 \alias{.register_imaging_analysis_runners}
 \title{Register dsImaging runners in DSHPC_HOME}
 \usage{
-.register_imaging_analysis_runners()
+.register_imaging_analysis_runners(capabilities = NULL)
 }
 \description{
-Called from .onLoad. Writes runner YAMLs with absolute paths to the
+Writes runner YAMLs after explicit preparation or a guarded compute call, with absolute paths to the
 dsImaging venvs and stable copies of the Python scripts.
 }
 \keyword{internal}
