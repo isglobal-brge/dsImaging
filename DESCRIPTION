@@ -1,7 +1,7 @@
 Package: dsImaging
 Type: Package
 Title: DataSHIELD Clinical Imaging Platform
-Version: 0.6.1
+Version: 0.7.0
 Authors@R:
     c(person("David", "Sarrat González", , "david.sarrat@isglobal.org", role = c("aut", "cre")),
       person("Xavier", "Escribà-Montagut", , "xavier.escriba@isglobal.org", role = c("aut")),
@@ -22,20 +22,20 @@ Encoding: UTF-8
 Depends:
     R (>= 4.1.0)
 Imports:
-    arrow,
-    aws.s3 (>= 0.3.21),
     DBI,
     RSQLite,
     digest,
-    dsHPC (>= 0.3.0),
     yaml,
     jsonlite,
-    processx,
     utils,
     uuid,
     resourcer,
     R6
 Suggests:
+    arrow,
+    aws.s3 (>= 0.3.21),
+    dsHPC (>= 0.4.0),
+    processx,
     DSI,
     DSLite,
     httpuv,
@@ -47,6 +47,7 @@ AggregateMethods:
     imagingAssetsDS,
     imagingAssetCatalogDS,
     imagingCapabilitiesDS,
+    imagingPlanCheckDS,
     imagingInstallModelDS,
     imagingListModelsDS,
     imagingRadiomicsCancelCollectionDS,
@@ -59,6 +60,7 @@ AggregateMethods:
     imagingLabelDistDS
 AssignMethods:
     imagingInitDS,
+    imagingReferenceDS,
     imagingDestroyDS,
     imagingFeatureViewDestroyDS,
     imagingFeatureViewDS,

@@ -1,6 +1,6 @@
 # Module: Content Hash Index
 #
-# Per-dataset Parquet index of content hashes for all samples.
+# Per-dataset CSV or optional Parquet index of content hashes for all samples.
 # Enables dedup checks without downloading files from S3.
 #
 # Schema: sample_id, uri, content_hash, size, last_modified, version_id, etag
@@ -8,16 +8,17 @@
 #' Read a content hash index from backend
 #'
 #' @param backend A dsimaging_backend.
-#' @param index_uri Character; URI of the Parquet index.
+#' @param index_uri Character; URI of a CSV or Parquet index.
 #' @return data.frame with columns: sample_id, uri, content_hash, size.
 #' @export
 read_hash_index <- function(backend, index_uri) {
-  if (!requireNamespace("arrow", quietly = TRUE))
-    stop("arrow package required for Parquet hash index.", call. = FALSE)
-
+  format <- .guess_format(index_uri)
+  if (!format %in% c("csv", "parquet"))
+    stop("Hash index must be CSV or Parquet.", call. = FALSE)
+  if (identical(format, "parquet")) .imaging_optional_package("arrow", "parquet")
   # Download to temp if S3
   if (backend$type == "s3") {
-    tmp <- tempfile(fileext = ".parquet")
+    tmp <- tempfile(fileext = paste0(".", format))
     on.exit(unlink(tmp), add = TRUE)
     backend_get_file(backend, index_uri, tmp)
     local_path <- tmp
@@ -27,8 +28,10 @@ read_hash_index <- function(backend, index_uri) {
   }
 
   tryCatch(
-    as.data.frame(arrow::read_parquet(local_path)),
-    error = function(e) .empty_hash_index())
+    if (identical(format, "csv")) {
+      utils::read.csv(local_path, stringsAsFactors = FALSE, check.names = FALSE)
+    } else as.data.frame(.imaging_read_parquet(local_path)),
+    error = function(e) stop("Hash index could not be read.", call. = FALSE))
 }
 
 #' Write a content hash index to backend (atomic replace)
@@ -43,18 +46,20 @@ read_hash_index <- function(backend, index_uri) {
 #' @param df data.frame with the index data.
 #' @export
 write_hash_index <- function(backend, index_uri, df) {
-  if (!requireNamespace("arrow", quietly = TRUE))
-    stop("arrow package required for Parquet hash index.", call. = FALSE)
-
-  tmp <- tempfile(fileext = ".parquet")
+  format <- .guess_format(index_uri)
+  if (!format %in% c("csv", "parquet"))
+    stop("Hash index must be CSV or Parquet.", call. = FALSE)
+  tmp <- tempfile(fileext = paste0(".", format))
   on.exit(unlink(tmp), add = TRUE)
-  arrow::write_parquet(df, tmp)
+  if (identical(format, "csv")) {
+    utils::write.csv(df, tmp, row.names = FALSE)
+  } else .imaging_write_parquet(df, tmp)
 
   # For S3: write to a staging key, then copy to final location
   # This ensures the final key is always a complete file
   if (backend$type == "s3") {
-    staging_uri <- sub("\\.parquet$", paste0(".staging_", Sys.getpid(),
-      "_", as.integer(Sys.time()), ".parquet"), index_uri)
+    staging_uri <- paste0(index_uri, ".staging_", Sys.getpid(), "_",
+                          gsub("-", "", uuid::UUIDgenerate()))
     backend_put_file(backend, tmp, staging_uri)
     # Overwrite final key (S3 PUTs are atomic per-object)
     backend_put_file(backend, tmp, index_uri)

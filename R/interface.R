@@ -358,7 +358,7 @@ imagingMasksDS <- function(handle_symbol) {
   if (!is.null(local_file) && file.exists(local_file)) {
     fmt <- meta$format %||% .guess_format(local_file)
     if (identical(fmt, "parquet") && requireNamespace("arrow", quietly = TRUE))
-      return(nrow(arrow::read_parquet(local_file, as_data_frame = FALSE)))
+      return(nrow(.imaging_read_parquet(local_file, as_data_frame = FALSE)))
     if (identical(fmt, "csv"))
       return(length(readLines(local_file)) - 1L)
   }
@@ -370,7 +370,7 @@ imagingMasksDS <- function(handle_symbol) {
   if (!is.null(uri) && !grepl("^s3://", uri) && file.exists(uri)) {
     fmt <- meta$format %||% .guess_format(uri)
     if (identical(fmt, "parquet") && requireNamespace("arrow", quietly = TRUE))
-      return(nrow(arrow::read_parquet(uri, as_data_frame = FALSE)))
+      return(nrow(.imaging_read_parquet(uri, as_data_frame = FALSE)))
     if (identical(fmt, "csv"))
       return(length(readLines(uri)) - 1L)
   }
@@ -383,7 +383,7 @@ imagingMasksDS <- function(handle_symbol) {
       backend_get_file(backend, uri, tmp)
       fmt <- meta$format %||% .guess_format(tmp)
       if (identical(fmt, "parquet") && requireNamespace("arrow", quietly = TRUE))
-        return(nrow(arrow::read_parquet(tmp, as_data_frame = FALSE)))
+        return(nrow(.imaging_read_parquet(tmp, as_data_frame = FALSE)))
       if (identical(fmt, "csv"))
         return(length(readLines(tmp)) - 1L)
     }, error = function(e) NULL)

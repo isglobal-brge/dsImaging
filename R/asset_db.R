@@ -1300,7 +1300,7 @@ publish_generation <- function(generation_id, path_or_root, description = NULL,
 
 #' Compute collection fingerprints and diff against stored state
 #'
-#' Runs the Python fingerprinting helper on the image root, compares
+#' Fingerprints files in R without an interpreter or subprocess, compares
 #' against stored fingerprints in the database, and returns a diff
 #' with new/changed/unchanged samples.
 #'
@@ -1318,25 +1318,24 @@ compute_collection_fingerprints <- function(dataset_id, collection_seal,
   if (!dir.exists(image_root))
     stop("Image root does not exist: ", image_root, call. = FALSE)
 
-  script <- system.file("python", "fingerprint_images.py", package = "dsImaging")
-  if (!nzchar(script))
-    stop("fingerprint_images.py not found in dsImaging", call. = FALSE)
-
-  tmp <- tempfile(fileext = ".json")
-  on.exit(unlink(tmp), add = TRUE)
-
-  python <- .python3()
-  py_args <- c(shQuote(script), "--image-root", shQuote(image_root),
-               "--output", shQuote(tmp))
-  if (isTRUE(compute_content_hash))
-    py_args <- c(py_args, "--compute-content-hash")
-
-  res <- system2(python, args = py_args, stdout = TRUE, stderr = TRUE)
-
-  if (!file.exists(tmp))
-    stop("Fingerprinting failed:\n", paste(res, collapse = "\n"), call. = FALSE)
-
-  new_fps <- jsonlite::fromJSON(tmp, simplifyVector = FALSE)
+  files <- sort(list.files(image_root, full.names = TRUE), method = "radix")
+  files <- files[!dir.exists(files)]
+  new_fps <- lapply(files, function(path) {
+    info <- file.info(path)
+    if (is.na(info$size) || nzchar(Sys.readlink(path))) {
+      stop("Fingerprint input is unavailable or symbolic.", call. = FALSE)
+    }
+    # Full content hashing is streamed by digest. It also avoids the old
+    # size/mtime/head/tail heuristic missing a same-size middle-byte change.
+    hash <- digest::digest(file = path, algo = "sha256")
+    list(sample_id = .sample_id_from_uri(path), file_path = path,
+      fingerprint = hash, file_size = as.numeric(info$size),
+      file_mtime = as.numeric(info$mtime),
+      content_hash = if (isTRUE(compute_content_hash)) hash else NULL)
+  })
+  ids <- vapply(new_fps, `[[`, character(1), "sample_id")
+  if (anyDuplicated(ids)) stop("Fingerprint inputs have duplicate sample IDs.",
+                               call. = FALSE)
 
   db <- .asset_db_connect()
   on.exit(.asset_db_close(db), add = TRUE)
@@ -1380,7 +1379,7 @@ compute_collection_fingerprints <- function(dataset_id, collection_seal,
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         params = list(dataset_id, collection_seal, sid, entry$file_path, fp,
                        entry$content_hash %||% NA_character_,
-                       as.integer(entry$file_size),
+                       as.numeric(entry$file_size),
                        as.numeric(entry$file_mtime), now))
     }
     DBI::dbExecute(db, "COMMIT")

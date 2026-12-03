@@ -856,7 +856,7 @@
       if (!requireNamespace("arrow", quietly = TRUE)) {
         stop("Imaging metadata is unavailable.", call. = FALSE)
       }
-      as.data.frame(arrow::read_parquet(path))
+      as.data.frame(.imaging_read_parquet(path))
     } else if (identical(fmt, "csv")) {
       utils::read.csv(path, stringsAsFactors = FALSE, check.names = FALSE)
     } else {

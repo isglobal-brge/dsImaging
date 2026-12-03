@@ -677,7 +677,7 @@ promote_asset_alias <- function(dataset_id, alias, asset_id) {
     if (!requireNamespace("arrow", quietly = TRUE))
       stop("arrow package required to read parquet feature assets.",
            call. = FALSE)
-    return(as.data.frame(arrow::read_parquet(path)))
+    return(as.data.frame(.imaging_read_parquet(path)))
   }
   if (grepl("\\.csv$", path, ignore.case = TRUE)) {
     return(utils::read.csv(path, stringsAsFactors = FALSE,

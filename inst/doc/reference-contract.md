@@ -1,0 +1,37 @@
+# Imaging reference contract, version 1
+
+`resource-file` requires R >= 4.1 and the Imports in DESCRIPTION. Opening an
+imaging Resource, complete patient admission, metadata, source listing, catalog
+listing and reference assignment need no Python, dsHPC, Arrow or S3 library.
+CSV metadata, source-file manifests, image indexes and mask indexes are supported.
+Parquet uses the optional Arrow adapter; S3 uses optional aws.s3. A missing adapter
+fails closed without relaxing admission. No optional runtime is installed on demand.
+
+An analyst invokes the allowlisted **assign** method
+`imagingReferenceDS("img", "images")` (or an opaque derived asset ID). It produces
+`dsimaging_reference_v1`, containing a random session capability only. The object
+must remain server-side; it is not an aggregate result or a portable credential.
+A reference authorizes the complete admitted collection, never a patient subset.
+
+A trusted installed DataSHIELD server package calls
+`dsImaging::imagingResolveReference("input_ref", owner_env = session_env)`.
+The returned private list has `contract = "dsimaging-reference"`, `version = 1`,
+`kind`, `identity`, `collection_seal`, `privacy`, `roster`, `backend`, `records`
+and `asset`. Source records bind each admitted sample and patient to exact object
+SHA-256, size and optional S3 version. Derived descriptors have an immutable asset
+ID and derivation identity. This function is not a DataSHIELD method and rejects
+direct analyst calls. Its result includes private storage information and must
+never be returned by an aggregate method.
+
+The consumer verifies every staged object against its admitted size/hash, fetches
+its version when supplied, then resolves the reference again before accepting the
+result. It must keep execution in the approved site boundary and apply its own
+patient-aware disclosure controls. The contract does not certify third-party
+runner isolation or an aggregate's privacy. Reference resolution rechecks source
+publication locks, collection seals and patient rosters. Destroying/replacing the
+source handle or changing its manifest revokes the reference. Copying the visible
+object into another session cannot reproduce its private registry entry.
+
+Recover analyses with saved logical tracking IDs and fresh Resource authorization;
+do not save session capabilities. Derivation and collection hashes remain private;
+only software and effective scientific configuration fingerprints are public.

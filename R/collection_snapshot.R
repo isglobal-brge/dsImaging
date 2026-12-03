@@ -74,7 +74,7 @@
     error = function(e) .snapshot_fail())
   data <- tryCatch({
     if (identical(format, "parquet")) {
-      as.data.frame(arrow::read_parquet(local))
+      as.data.frame(.imaging_read_parquet(local))
     } else {
       utils::read.csv(local, stringsAsFactors = FALSE, check.names = FALSE)
     }

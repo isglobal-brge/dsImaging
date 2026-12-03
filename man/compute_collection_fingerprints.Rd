@@ -25,7 +25,7 @@ Named list: new (character), changed (character),
 unchanged (character), fingerprints (named list of fp strings).
 }
 \description{
-Runs the Python fingerprinting helper on the image root, compares
+Computes streaming SHA-256 fingerprints in R, compares
 against stored fingerprints in the database, and returns a diff
 with new/changed/unchanged samples.
 }
