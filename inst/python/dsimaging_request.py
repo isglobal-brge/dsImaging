@@ -108,7 +108,12 @@ def main():
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     request = json.loads(Path(args.request).read_text(encoding="utf-8"))
-    if request.get("schema_version") != 1 or not isinstance(request.get("params"), dict):
+    # jsonlite serializes R's empty list as []; it is the SDK's valid empty
+    # parameter map. Non-empty arrays remain invalid.
+    params = request.get("params")
+    if params == []:
+        params = {}
+    if request.get("schema_version") != 1 or not isinstance(params, dict):
         raise RuntimeError("Unsupported imaging request schema")
     cohort = request["inputs"]["cohort"]
     if cohort.get("kind") != "imaging_cohort":
@@ -122,7 +127,7 @@ def main():
         if payload.get("schema_version") != 1 or not isinstance(payload.get("config"), dict):
             raise RuntimeError("Invalid imaging cohort schema")
         config = payload["config"]
-        config.update(request["params"])
+        config.update(params)
         previous = request["inputs"].get("previous")
         input_dir = str(root)
         if previous:

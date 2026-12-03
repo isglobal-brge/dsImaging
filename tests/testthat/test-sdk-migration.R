@@ -94,6 +94,29 @@ test_that("request context overrides inherited legacy configuration", {
   expect_identical(result$status, 0L)
 })
 
+test_that("request bridge accepts the SDK's serialized empty parameter map", {
+  python <- Sys.which("python3")
+  skip_if(!nzchar(python))
+  root <- withr::local_tempdir()
+  script <- file.path(root, "test.py")
+  writeLines(c("import io, json, sys, tarfile, types", "from pathlib import Path",
+    "import dsimaging_request as bridge", "root = Path(sys.argv[1])",
+    "cohort = root / 'cohort.tar'", "body = json.dumps({'schema_version': 1, 'config': {}}).encode()",
+    "with tarfile.open(cohort, 'w', format=tarfile.USTAR_FORMAT) as archive:",
+    "    entry = tarfile.TarInfo('context.json'); entry.size = len(body)",
+    "    archive.addfile(entry, io.BytesIO(body))",
+    "request = root / 'request.json'", "output = root / 'output'",
+    "request.write_text(json.dumps({'schema_version': 1, 'params': [], 'inputs': {'cohort': {'kind': 'imaging_cohort', 'path': str(cohort)}}}))",
+    "def run():", "    (output / 'features.csv').write_text('sample_id,value\\na,1\\n')",
+    "bridge.importlib.import_module = lambda name: types.SimpleNamespace(main=run)",
+    "sys.argv = ['bridge', '--module', 'dsimaging_qc_metrics', '--request', str(request), '--output', str(output)]",
+    "bridge.main()", "assert (output / 'dsimaging_payload.tar').is_file()",
+    "assert json.loads((output / 'dsimaging_inventory.json').read_text())['files'][0]['file'] == 'features.csv'"), script)
+  result <- processx::run(python, c(script, root), error_on_status = FALSE,
+    env = c(PYTHONPATH = system.file("python", package = "dsImaging")))
+  expect_identical(result$status, 0L, info = result$stderr)
+})
+
 test_that("v2 validation is separate and publication keys make commits idempotent", {
   root <- withr::local_tempdir()
   dbpath <- file.path(root, "assets.sqlite")
