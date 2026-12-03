@@ -34,14 +34,16 @@ Imports:
 Suggests:
     arrow,
     aws.s3 (>= 0.3.21),
-    dsHPC (>= 0.4.0),
+    dsHPC (>= 0.5.0),
     processx,
     DSI,
     DSLite,
     httpuv,
+    survival,
     testthat (>= 3.0.0),
     withr
 AggregateMethods:
+    imagingEvaluateDS,
     imagingMetadataDS,
     imagingValidateDS,
     imagingAssetsDS,
@@ -59,6 +61,7 @@ AggregateMethods:
     imagingListProfilesDS,
     imagingLabelDistDS
 AssignMethods:
+    imagingProcessFoundationModelDS,
     imagingInitDS,
     imagingReferenceDS,
     imagingDestroyDS,

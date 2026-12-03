@@ -28,7 +28,7 @@ list_radiomics_envs <- function() list_imaging_analysis_envs()
     "totalsegmentator_infer", "nnunetv2_predict", "monai_bundle_infer",
     "dicom_convert", "dsimaging_image_preprocess", "mask_ops", "imaging_qc_metrics",
     "rt_convert", "rt_dose_plan", "imaging_qc_visuals", "image_spatial", "wsi_tile",
-    "image_embeddings")
+    "image_embeddings", "foundation_model")
   path <- file.path(home, "runners", paste0(expected, ".yml"))
   statuses <- stats::setNames(lapply(.imaging_capability_ids, .imaging_capability_status),
     .imaging_capability_ids)

@@ -23,7 +23,7 @@ imagingCapabilitiesDS <- function() {
     "dicom_convert", "rt_convert", "rt_dose_plan", "wsi_tile",
     "dsimaging_image_preprocess",
     "mask_ops", "imaging_qc_metrics", "imaging_qc_visuals",
-    "image_spatial", "image_embeddings")
+    "image_spatial", "image_embeddings", "foundation_model")
   if ("runner" %in% names(runners)) {
     runners <- runners[runners$runner %in% exposed_runners, , drop = FALSE]
     runners$runner[runners$runner == "dsimaging_image_preprocess"] <-

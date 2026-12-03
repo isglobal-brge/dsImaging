@@ -34,7 +34,7 @@ imagingPlanCheckDS <- function(request_encoded) {
   # Discovery checks installation metadata without loading compute or Python.
   if (!nzchar(system.file(package = "dsHPC"))) {
     result$ready <- FALSE; result$reason_code <- "compute_unavailable"
-  } else if (utils::packageVersion("dsHPC") < "0.4.0") {
+  } else if (utils::packageVersion("dsHPC") < "0.5.0") {
     result$ready <- FALSE; result$reason_code <- "compute_incompatible"
   }
   if (!nzchar(system.file(package = "processx"))) {

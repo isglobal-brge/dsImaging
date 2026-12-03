@@ -1,4 +1,20 @@
-# dsImaging 0.7.0
+# dsImaging 0.7.0 (unreleased)
+
+* Require dsHPC 0.5.0 for optional execution. Use installed request-v1 runners,
+  typed immutable inputs/outputs, SDK submission, and v2 scientific validators
+  with idempotent publication. External output is accepted only through dsHPC's
+  signed completion verification. See `inst/doc/sdk-migration.md` before rollout.
+* Add the `foundation-model` capability for frozen Pai CT embeddings and the
+  released logistic head. Historical a21 preprocessing is the default; current
+  upstream preprocessing and a synthetic stand-in are explicit alternatives.
+  Site-local preprocessing emits only de-identified 50-cube patches for
+  delegation. Complete 4096-feature vectors and death-risk scores remain assets
+  at the site. Real-weight numerical parity remains a required pod-side gate.
+* Add administrator-frozen per-site AUC with DeLong SE, Cox HR, Harrell C with
+  infinitesimal-jackknife SE, and coarse fixed-grid KM summaries. New aggregate
+  `imagingEvaluateDS` reauthorizes Resources and enforces a durable roster ledger,
+  minimum groups/events, and invariant score/outcome/protocol checks. Refresh the
+  effective DataSHIELD allowlists. No individual evaluation rows are returned.
 
 * Correct all accepted radiomics overrides by compiling one effective settings
   document, validating with PyRadiomics, snapshotting immutable bytes at submission,
@@ -30,14 +46,14 @@
   Collection status now finalises valid complete outputs before returning
   PUBLISHED/is_done=TRUE. Clients relying on ACTIVE as public success should accept
   PUBLISHED or use dsImagingClient 0.7.0 study/run objects. Old wrappers remain.
-* Scope dsHPC calls behind one internal 0.4 adapter. Scope runtime identity to used
-  capabilities; adding unrelated segmentation no longer changes radiomics reuse.
+* Use the dsHPC SDK directly. Scope runtime identity to used capabilities; adding
+  unrelated segmentation no longer changes radiomics reuse.
 * Key S3 staging by admitted content/version, fetch exact object versions, verify
   temporary files before atomic publication, and refetch corrupt entries once.
   Existing staging paths are no longer reused; remove old caches only after jobs drain.
 * Supply one-source Rock/Armadillo flavour recipes with immutable release export.
-  No GPU/container certification is implied by these recipes. Foundation-model is
-  reserved and unavailable until its later adapter is installed and validated.
+  No GPU/container certification is implied by these recipes. Foundation-model
+  inference requires its separately prepared runtime and digest-pinned bundle.
 * Migrate analysts to open -> radiomics plan -> check -> submit -> wait -> assign.
   Reconnect using run$reference() and fresh Resource authorization. Only the
   declared label is automatically joined. Cross-workflow per-patient reuse remains

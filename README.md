@@ -92,8 +92,8 @@ using the exact hashed runtime and build locks from a prefetched artifact store.
 It never installs into an existing environment or resolves packages online.
 A locally installed digest-pinned standalone runner container can be validated,
 but remains disabled with `container_execution_unvalidated`, even with
-`enable=TRUE`. The dsHPC 0.4 adapter has no validated mount contract for inputs,
-effective profiles, staging and models. Unattested legacy image options are
+`enable=TRUE`. These standalone container configurations have not been validated
+with the SDK input and model staging contracts. Unattested legacy image options are
 rejected and implicit image pulls are disabled. Python installed inside a
 Rock/Armadillo platform flavour remains an ordinary supported host runtime.
 GPU/model execution still requires site validation.
@@ -102,18 +102,37 @@ See [flavours and release export](deployment/README.md).
 Readiness distinguishes configured, installed, validated, enabled and model-ready.
 A runner YAML file alone is not readiness. Capabilities are `radiomics-cpu`,
 `segmentation-cpu` (threshold or MONAI CPU), `segmentation-gpu` (MONAI/CUDA 12.4)
-and the reserved, unavailable `foundation-model` extension point. Torch CPU and
+and `foundation-model` (frozen Pai CT or an explicit synthetic fixture). Torch CPU and
 GPU variants have separate locks; neither is installed with the core. Learned
 models need an explicitly verified [model bundle](DESIGN_MODEL_BUNDLES.md).
 Legacy RT/WSI/learned-provider scripts remain extension code; an unprepared runner
-is denied before job creation. This release's numerical acceptance covers
-radiomics and threshold smoke tests; it does not claim GPU/model validation.
+is denied before job creation. Real Pai weights require the sample-level parity
+gate described in [the pod instructions](pod/README.md); synthetic acceptance
+does not establish real-model or GPU parity.
 
 Runtime identities cover the selected capabilities and execution unit, not every
-installed plugin. Current compute uses dsHPC >= 0.4.0 through one internal adapter.
+installed plugin. Compute uses the dsHPC >= 0.5.0 server-package SDK.
 Set an immutable `DSHPC_RUNTIME_REVISION` for the actual compute deployment and
 provide the same state/runtime environment to workers. Keep old sealed runtimes
 until jobs drain; old generations without an effective snapshot must be resubmitted.
+
+## Frozen CT model and per-site validation
+
+`ds.imaging.foundation_model(conns)` selects historical `0.0.1a21` preprocessing:
+1 mm resampling followed by clipped scaling from [-1024, 3072] to [0, 1].
+Admitted tumour seeds/centroids determine the final 50-cube ROI. Only header-free
+patches with fresh job pseudonyms are delegated; image headers, physical
+coordinates and the patient map remain local. The encoder and logistic head
+come from the separately verified, digest-pinned `fmcib/pai-ct-v1` bundle.
+
+Administrators use `imaging_evaluation_register()` to freeze the complete roster,
+outcomes, score asset, risk threshold and KM grid. Analysts select that public
+protocol with `ds.imaging.auc()`, `.cox()`, `.concordance()` or `.km()`. AUC/HR/C
+and their SEs are eligible for `ds.imaging.meta()` on the client. The persistent
+ledger rejects changes to a registered dataset and overlapping patient rosters;
+individual scores, features and outcome rows never enter these responses.
+See [evaluation definitions and disclosure](EVALUATION.md) and
+[SDK migration](inst/doc/sdk-migration.md).
 
 ## Deployment and disclosure
 
