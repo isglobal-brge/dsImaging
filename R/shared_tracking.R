@@ -18,9 +18,17 @@
 
 #' Conservative identity of the installed dsHPC runtime used by dsImaging
 #' @keywords internal
-.imaging_runtime_identity <- function(unit_selection = NULL) {
-  identity <- dsHPC::hpcRuntimeIdentityInternal(
-    unit_selection = unit_selection)
+.imaging_runtime_identity <- function(unit_selection = NULL,
+                                       capabilities = "radiomics-cpu") {
+  capabilities <- sort(unique(unlist(capabilities, use.names = FALSE)))
+  seals <- stats::setNames(lapply(capabilities, .imaging_capability_identity),
+                          capabilities)
+  identity <- compute_derivation_hash(contract = "dsimaging-runtime-v3",
+    capabilities = seals, execution_unit = unit_selection,
+    dsImaging = as.character(utils::packageVersion("dsImaging")),
+    dsHPC = as.character(utils::packageVersion("dsHPC")),
+    runtime_revision = .imaging_hpc("runtime_revision",
+      list(.dshpc_unit = unit_selection)))
   if (!is.character(identity) || length(identity) != 1L || is.na(identity) ||
       !grepl("^[0-9a-f]{64}$", identity)) {
     stop("Imaging runtime identity is unavailable.", call. = FALSE)
@@ -32,7 +40,15 @@
 #' @keywords internal
 .imaging_generation_runtime_identity <- function(spec) {
   expected <- spec$runtime_identity %||% NULL
-  current <- .imaging_runtime_identity(spec$dshpc_unit %||% NULL)
+  selected <- sort(unique(c("radiomics-cpu",
+    .imaging_capabilities_for_segmenter(spec$segmenter %||% list()))))
+  if (!is.null(spec$capabilities) && !identical(
+      sort(unique(unlist(spec$capabilities, use.names = FALSE))), selected)) {
+    stop("Imaging generation capability selection changed after submission.", call. = FALSE)
+  }
+  current <- .imaging_runtime_identity(spec$dshpc_unit %||% NULL,
+    spec$capabilities %||% c("radiomics-cpu",
+      .imaging_capabilities_for_segmenter(spec$segmenter %||% list())))
   if (!is.null(expected) && (!is.character(expected) || length(expected) != 1L ||
       is.na(expected) || !grepl("^[0-9a-f]{64}$", expected) ||
       !identical(expected, current))) {
@@ -52,9 +68,8 @@
   reuse_key <- compute_derivation_hash(
     contract = "dsImaging-shared-tracking-v2",
     kind = kind,
-    derivation_hash = derivation_hash,
-    runtime_identity = .imaging_runtime_identity())
-  created <- dsHPC::hpcTrackingCreateInternal(reuse_key = reuse_key,
+    derivation_hash = derivation_hash)
+  created <- .imaging_hpc("hpcTrackingCreateInternal", reuse_key = reuse_key,
     kind = "imaging")
   if (!is.list(created) || !identical(created$kind, "imaging")) {
     stop("Shared imaging workflow tracking is unavailable.", call. = FALSE)
@@ -159,13 +174,13 @@
                                              success = TRUE) {
   tracking_id <- .imaging_tracking_id(tracking_id)
   .imaging_tracking_asset(asset_id)
-  dsHPC::hpcTrackingPublishReferenceInternal(
+  .imaging_hpc("hpcTrackingPublishReferenceInternal",
     tracking_id = tracking_id,
     output_name = "imaging_asset",
     reference = asset_id,
     classification = "server_reusable")
   if (isTRUE(finish)) {
-    dsHPC::hpcTrackingFinishInternal(tracking_id, success = isTRUE(success))
+    .imaging_hpc("hpcTrackingFinishInternal", tracking_id, success = isTRUE(success))
   }
   invisible(asset_id)
 }
@@ -197,7 +212,7 @@
 #' Publish the asset produced by a direct dsHPC child
 #' @keywords internal
 .imaging_tracking_publish_job_asset <- function(job_id, asset_id) {
-  tracking_id <- dsHPC::hpcTrackingForJobInternal(job_id)
+  tracking_id <- .imaging_hpc("hpcTrackingForJobInternal", job_id)
   tracking_id <- .imaging_tracking_id(tracking_id, required = FALSE)
   if (is.null(tracking_id)) return(invisible(FALSE))
   # The publisher runs while the primary execution is still RUNNING. dsHPC
@@ -213,7 +228,7 @@
   tracking_id <- .imaging_generation_tracking_id(generation_id,
                                                   required = FALSE)
   if (is.null(tracking_id)) return(invisible(FALSE))
-  dsHPC::hpcTrackingFinishInternal(tracking_id, success = isTRUE(success))
+  .imaging_hpc("hpcTrackingFinishInternal", tracking_id, success = isTRUE(success))
   invisible(TRUE)
 }
 
@@ -233,7 +248,7 @@
                                             derivation_hash = NULL,
                                             collection_seal = NULL) {
   resolved <- tryCatch(
-    dsHPC::hpcTrackingResolveOutputInternal(
+    .imaging_hpc("hpcTrackingResolveOutputInternal",
       reference_or_tracking_id, output_name = output_name),
     error = function(e) NULL)
   valid <- inherits(resolved, "dshpc_domain_output_reference") &&

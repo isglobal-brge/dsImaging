@@ -30,13 +30,17 @@
 .imaging_radiomics_scan_collection <- function(dataset_id, segmenter, profile,
                                                visibility,
                                                resolved_override = NULL,
-                                               unit_selection = NULL) {
+                                               unit_selection = NULL,
+                                               expected_effective_settings_fingerprint = NULL) {
   dataset_id <- .required_scalar(dataset_id, "dataset_id")
   segmenter <- .imaging_segmenter_spec(segmenter)
   profile <- .imaging_profile_spec(profile)
   visibility <- .imaging_visibility(visibility)
 
-  # dsImaging is in Imports, always available
+  capabilities <- c("radiomics-cpu", .imaging_capabilities_for_segmenter(segmenter))
+  for (capability in capabilities) .imaging_require_capability(capability)
+  .imaging_require_segmenter(segmenter)
+  .imaging_optional_package("arrow", "parquet")
 
   # Public workflows pass a session-authorized handle context. Registry
   # resolution is retained only for trusted server-side recovery paths.
@@ -104,8 +108,13 @@
 
   # Build processor identity for derivation hashing
   processor <- paste0(segmenter$provider, "_", segmenter$task %||% "default")
-  profile_signature <- .radiomics_profile_signature(profile)
-  runtime_identity <- .imaging_runtime_identity(unit_selection)
+  effective_profile <- .effective_radiomics_profile(profile, snapshot = TRUE)
+  profile_signature <- effective_profile$effective_settings_hash
+  if (!is.null(expected_effective_settings_fingerprint) &&
+      !identical(expected_effective_settings_fingerprint, profile_signature)) {
+    stop("Effective radiomics settings changed after preflight.", call. = FALSE)
+  }
+  runtime_identity <- .imaging_runtime_identity(unit_selection, capabilities)
 
   # Collection-level hash uses content_hashes (strong) when available
   hash_source <- if (length(fp_result$content_hashes) > 0)
@@ -149,7 +158,7 @@
   tracking_established <- FALSE
   on.exit({
     if (!tracking_established && !isTRUE(tracking$reused)) {
-      tryCatch(dsHPC::hpcTrackingFinishInternal(
+      tryCatch(.imaging_hpc("hpcTrackingFinishInternal",
         tracking_id, success = FALSE), error = function(e) NULL)
     }
   }, add = TRUE)
@@ -159,6 +168,8 @@
     profile = profile,
     profile_signature = profile_signature,
     profile_name = profile$name,
+    profile_snapshot = .radiomics_snapshot_config(effective_profile),
+    capabilities = capabilities,
     segmenter = segmenter,
     dshpc_unit = unit_selection,
     runtime_identity = runtime_identity,
@@ -281,10 +292,15 @@
 #' Revalidate a generation's immutable radiomics settings
 #' @keywords internal
 .generation_profile_signature <- function(spec, profile) {
-  current <- .radiomics_profile_signature(profile)
-  expected <- spec$profile_signature %||% current
-  if (!is.character(expected) || length(expected) != 1L || is.na(expected) ||
-      !nzchar(expected) || !identical(expected, current)) {
+  if (is.null(spec$profile_snapshot)) {
+    stop("Legacy radiomics generation has no immutable profile; resubmit it.",
+      call. = FALSE)
+  }
+  .verify_radiomics_snapshot(spec$profile_snapshot)
+  expected <- spec$profile_signature
+  if (!identical(expected, spec$profile_snapshot$settings_sha256) ||
+      !identical(.imaging_profile_spec(spec$profile, check_exists = FALSE),
+        .imaging_profile_spec(profile, check_exists = FALSE))) {
     stop("Generation processing profile no longer matches its snapshot.",
       call. = FALSE)
   }
@@ -349,7 +365,7 @@
   tracking_id <- .imaging_tracking_id(
     gen_spec$tracking_id %||% NULL, required = FALSE)
   segmenter <- .imaging_segmenter_spec(gen_spec$segmenter)
-  profile <- .imaging_profile_spec(gen_spec$profile)
+  profile <- .imaging_profile_spec(gen_spec$profile, check_exists = FALSE)
   runtime_identity <- .imaging_generation_runtime_identity(gen_spec)
   resolved <- .resolve_ds_from_generation(generation_id, dataset_id)
   if (is.null(resolved))
@@ -414,7 +430,7 @@
 
   submitted <- list()
   active_n <- tryCatch(
-    as.integer(dsHPC::count_active_jobs(paste0("%", generation_id, "%"))),
+    as.integer(.imaging_hpc("count_active_jobs", paste0("%", generation_id, "%"))),
     error = function(e) 0L)
   slots <- max(0L, .imaging_max_inflight() - active_n)
   if (slots <= 0L) {
@@ -499,13 +515,11 @@
     # Step 3: extract_single (artifact plane)
     # For extraction, pass mask explicitly if using existing masks,
     # otherwise the script finds it in the input dir (seg output)
-    # Resolve profile name to actual YAML file path
-    settings_path <- .resolve_profile_path(profile$name)
     extract_config <- profile
     extract_config$image <- image_path
     extract_config$sample_id <- sid
     extract_config$generation_id <- generation_id
-    extract_config$settings_file <- settings_path %||% "default"
+    extract_config <- c(extract_config, gen_spec$profile_snapshot)
     extract_config <- .normalise_extract_config(extract_config)
     if (!is.null(mask_root)) {
       mask_uri <- .resolve_sample_mask(mask_root, sid, backend = backend,
@@ -516,8 +530,15 @@
         submitted[[sid]] <- list(status = "failed", error = "Mask not found")
         next
       }
+      mask_index <- .validated_mask_hash_index(backend, manifest,
+        segmenter$mask_asset %||% "masks", required = TRUE)
+      mask_record <- mask_index[mask_index$sample_id == sid, , drop = FALSE]
+      if (nrow(mask_record) != 1L) .snapshot_fail()
       extract_config$mask <- .stage_backend_file_for_job(mask_uri, sid,
-        dataset_id, backend, role = "masks")
+        dataset_id, backend, role = "masks", content_hash = mask_hashes[[sid]],
+        size = if ("size" %in% names(mask_record)) mask_record$size[[1L]] else NULL,
+        version_id = if ("version_id" %in% names(mask_record))
+          mask_record$version_id[[1L]] else NULL)
       actual_mask_hash <- tryCatch(digest::digest(
         file = extract_config$mask, algo = "sha256"),
         error = function(e) NULL)
@@ -561,7 +582,7 @@
 
     tryCatch({
       spec_enc <- .dsr_encode(job_spec)
-      result <- dsHPC::hpcSubmitInternal(spec_enc,
+      result <- .imaging_hpc("hpcSubmitInternal", spec_enc,
         unit_selection = gen_spec$dshpc_unit %||% NULL,
         tracking_id = tracking_id)
       record_item_status(
@@ -626,7 +647,7 @@
   claimed_ids <- items$sample_id[items$status == "claimed"]
   running_ids <- items$sample_id[items$status == "running"]
   active_jobs <- tryCatch(
-    dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
+    .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
       states = c("PENDING", "RUNNING")),
     error = function(e) data.frame())
   retrying_jobs <- if (nrow(active_jobs) > 0 &&
@@ -650,7 +671,7 @@
     claimed_ids <- items$sample_id[items$status == "claimed"]
     running_ids <- items$sample_id[items$status == "running"]
     active_jobs <- tryCatch(
-      dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
+      .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
         states = c("PENDING", "RUNNING")),
       error = function(e) data.frame())
     retrying_jobs <- if (nrow(active_jobs) > 0 &&
@@ -752,7 +773,7 @@
     on.exit(options(dshpc.admin_key = previous_admin_key), add = TRUE)
   }
 
-  cancelled <- dsHPC::cancel_jobs_by_tag(
+  cancelled <- .imaging_hpc("cancel_jobs_by_tag",
     paste0("%", generation_id, "%"),
     admin_key = admin_key_enc,
     reason = reason,
@@ -923,8 +944,12 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
     jsonlite::toJSON(manifest, auto_unbox = TRUE, pretty = TRUE),
     file.path(output_root, "collection_manifest.json"))
 
+  profile_spec <- jsonlite::fromJSON(gen$spec_json, simplifyVector = FALSE)
   provenance <- list(
     type = "per_image_collection",
+    effective_settings_hash = profile_spec$profile_signature,
+    runtime_identity = profile_spec$runtime_identity,
+    profile_snapshot = profile_spec$profile_snapshot,
     generation_id = generation_id,
     total = total,
     completed = n_completed,
@@ -975,7 +1000,7 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
     if (is.na(path) || !nzchar(path) || !file.exists(path))
       stop("Completed radiomics artifact not found: ", path, call. = FALSE)
     df <- if (grepl("\\.parquet$", path, ignore.case = TRUE)) {
-      as.data.frame(arrow::read_parquet(path))
+      as.data.frame(.imaging_read_parquet(path))
     } else if (grepl("\\.csv$", path, ignore.case = TRUE)) {
       utils::read.csv(path, stringsAsFactors = FALSE)
     } else {
@@ -1026,7 +1051,7 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
       context = "Published imaging feature table")
   }
   out <- file.path(output_root, "radiomics_features.parquet")
-  arrow::write_parquet(features, out)
+  .imaging_write_parquet(features, out)
   out
 }
 
@@ -1109,7 +1134,7 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
   running <- get_generation_items(generation_id, status = "running")
   if (nrow(running) == 0) return(0L)
 
-  active_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
+  active_jobs <- .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
     states = c("PENDING", "RUNNING"))
   active_sids <- character(0)
   if (nrow(active_jobs) > 0) {
@@ -1154,7 +1179,7 @@ imagingRadiomicsCancelCollectionDS <- function(reference_symbol,
 
   cols <- tryCatch({
     if (grepl("\\.parquet$", path, ignore.case = TRUE)) {
-      names(as.data.frame(arrow::read_parquet(path)))
+      names(as.data.frame(.imaging_read_parquet(path)))
     } else if (grepl("\\.csv$", path, ignore.case = TRUE)) {
       names(utils::read.csv(path, nrows = 1, stringsAsFactors = FALSE))
     } else {
@@ -1390,7 +1415,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
                          drop = FALSE]
   if (nrow(pending_items) == 0) return(invisible(NULL))
 
-  done_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
+  done_jobs <- .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
     states = c("FINISHED", "PUBLISHED"))
   if (nrow(done_jobs) == 0) return(invisible(NULL))
 
@@ -1431,7 +1456,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
   candidates <- c("radiomics.parquet", "features.parquet", "radiomics.csv",
                   "features.csv")
   for (nm in candidates) {
-    ref <- tryCatch(dsHPC::get_job_output_ref(job_id, nm,
+    ref <- tryCatch(.imaging_hpc("get_job_output_ref", job_id, nm,
       required_label = "dsImaging_image"), error = function(e) NULL)
     if (!is.null(ref)) return(ref)
   }
@@ -1495,7 +1520,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
   if (nrow(pending_items) == 0) return(invisible(NULL))
 
   # Query dsHPC for failed jobs tagged with this generation
-  failed_jobs <- dsHPC::query_failed_jobs(paste0("%", generation_id, "%"))
+  failed_jobs <- .imaging_hpc("query_failed_jobs", paste0("%", generation_id, "%"))
 
   if (nrow(failed_jobs) == 0) return(invisible(NULL))
 
@@ -1523,7 +1548,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
                          drop = FALSE]
   if (nrow(pending_items) == 0) return(invisible(NULL))
 
-  cancelled_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
+  cancelled_jobs <- .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
     states = "CANCELLED")
   if (nrow(cancelled_jobs) == 0) return(invisible(NULL))
 
@@ -1549,7 +1574,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
                                              "failed"), , drop = FALSE]
   if (nrow(pending_items) == 0) return(invisible(NULL))
 
-  active_jobs <- dsHPC::query_jobs_by_tag(paste0("%", generation_id, "%"),
+  active_jobs <- .imaging_hpc("query_jobs_by_tag", paste0("%", generation_id, "%"),
     states = c("PENDING", "RUNNING"))
   if (nrow(active_jobs) == 0) return(invisible(NULL))
 
@@ -1641,7 +1666,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
 #' Get current owner_id
 #' @keywords internal
 .dsr_owner_id <- function() {
-  tryCatch(dsHPC::get_owner_id(), error = function(e) {
+  tryCatch(.imaging_hpc("get_owner_id"), error = function(e) {
     Sys.getenv("USER", Sys.info()[["user"]] %||% "unknown")
   })
 }
@@ -1860,6 +1885,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
   asset <- manifest$assets[[mask_alias]]
   index_uri <- asset$content_hash_index %||%
     asset$hash_index %||% asset$index_uri
+  if (is.list(index_uri)) index_uri <- index_uri$uri %||% index_uri$file
   if (is.null(index_uri) || !nzchar(index_uri)) return(list())
 
   idx <- .validated_mask_hash_index(
@@ -1879,6 +1905,7 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
   }
   index_uri <- asset$content_hash_index %||%
     asset$hash_index %||% asset$index_uri
+  if (is.list(index_uri)) index_uri <- index_uri$uri %||% index_uri$file
   if (is.null(index_uri) || !nzchar(index_uri)) {
     if (isTRUE(required)) stop("Mask asset index is invalid.", call. = FALSE)
     return(NULL)
@@ -2096,7 +2123,9 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
   record <- .snapshot_image_record(image_root, sample_id, backend, snapshot)
   if (is.null(record) || !identical(record$uri, image_uri)) .snapshot_fail()
   staged <- .stage_backend_file_for_job(
-    image_uri, sample_id, dataset_id, backend, role = "images")
+    image_uri, sample_id, dataset_id, backend, role = "images",
+    content_hash = record$content_hash, size = record$size,
+    version_id = record$version_id %||% NULL)
   info <- tryCatch(file.info(staged), error = function(e) NULL)
   hash <- tryCatch(digest::digest(file = staged, algo = "sha256"),
                    error = function(e) NULL)
@@ -2111,76 +2140,68 @@ imagingSegmentationGetMaskPaths <- function(generation_id, dataset_id) {
 #' Stage an S3-backed file to local filesystem for Python runner execution
 #' @keywords internal
 .stage_backend_file_for_job <- function(uri, sample_id, dataset_id, backend,
-                                        role = "files") {
+                                        role = "files", content_hash = NULL,
+                                        size = NULL, version_id = NULL) {
   if (is.null(backend) || backend$type == "file") return(uri)
   if (!grepl("^s3://", uri)) return(uri)
-
-  # Staging names are operational metadata visible to dsHPC. Keep the private
-  # sample id and source basename only in the job config/manifest association,
-  # never in directory entries.
-  home <- tryCatch(
-    dsHPC:::.dshpc_home(must_exist = FALSE),
-    error = function(e) getOption("dshpc.home",
-      getOption("default.dshpc.home", "/srv/dshpc"))
-  )
-  collection_token <- digest::digest(
-    jsonlite::toJSON(list(scope = "dsimaging-staging", dataset = dataset_id),
-      auto_unbox = TRUE),
-    algo = "sha256", serialize = FALSE)
-  staging_dir <- file.path(home, "staging", "dsimaging", collection_token, role)
-  dir.create(staging_dir, recursive = TRUE, showWarnings = FALSE)
-
-  object_token <- digest::digest(
-    jsonlite::toJSON(list(
-      scope = "dsimaging-staged-object", dataset = dataset_id,
-      role = role, sample = sample_id, uri = uri), auto_unbox = TRUE),
-    algo = "sha256", serialize = FALSE)
+  if (!is.character(content_hash) || length(content_hash) != 1L ||
+      is.na(content_hash) || !grepl("^[0-9a-f]{64}$", content_hash)) {
+    stop("Staging requires an admitted content hash.", call. = FALSE)
+  }
+  if (!is.null(version_id) && (is.na(version_id) || !nzchar(version_id) ||
+                              identical(version_id, "null"))) version_id <- NULL
+  if (!is.null(version_id) && !.snapshot_scalar(version_id, max_bytes = 1024L))
+    .snapshot_fail()
+  if (!is.null(size) && (length(size) != 1L || is.na(size) ||
+      !is.finite(as.numeric(size)) || as.numeric(size) < 0)) .snapshot_fail()
+  # Staging is private, opaque, immutable by content/version, and never needs
+  # the compute runtime merely to resolve its root.
+  home <- getOption("dsimaging.staging_dir", file.path(
+    .imaging_analysis_option("home", "/var/lib/dsimaging"), "staging"))
+  staging_dir <- file.path(home, digest::digest(dataset_id, algo = "sha256"))
+  dir.create(staging_dir, recursive = TRUE, showWarnings = FALSE, mode = "0770")
+  if (nzchar(Sys.readlink(staging_dir))) .snapshot_fail()
+  object_token <- compute_derivation_hash(contract = "staging-v2",
+    dataset = dataset_id, role = role, sample = sample_id, uri = uri,
+    content_hash = content_hash, version_id = version_id)
   clean_uri <- sub("[?#].*$", "", tolower(uri))
   suffixes <- c(".nii.gz", ".nii", ".nrrd", ".mha", ".mhd", ".dcm",
                 ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".svs")
   suffix <- suffixes[endsWith(clean_uri, suffixes)][1L]
   if (is.na(suffix)) suffix <- ".bin"
   local_path <- file.path(staging_dir, paste0(object_token, suffix))
-  if (!file.exists(local_path))
-    backend_get_file(backend, uri, local_path)
-
+  valid <- function(path) {
+    if (!file.exists(path) || dir.exists(path) || nzchar(Sys.readlink(path)))
+      return(FALSE)
+    info <- file.info(path)
+    (is.null(size) || identical(as.numeric(info$size), as.numeric(size))) &&
+      identical(digest::digest(file = path, algo = "sha256"), content_hash)
+  }
+  if (valid(local_path)) return(local_path)
+  # One refetch repairs a corrupt cache entry; never replace a good entry with
+  # unverified bytes. Parallel downloads use separate same-directory files.
+  tmp <- tempfile(".download-", tmpdir = staging_dir)
+  on.exit(unlink(tmp), add = TRUE)
+  backend_get_file(backend, uri, tmp, version_id = version_id)
+  if (!valid(tmp)) .snapshot_fail()
+  Sys.chmod(tmp, "0660")
+  if (!file.rename(tmp, local_path)) .snapshot_fail()
+  # Existing job specs may retain old paths: retention is an explicit operator
+  # action after jobs drain, never opportunistic deletion during submission.
   local_path
 }
 
 #' Resolve a profile name to its YAML file path
 #' @keywords internal
 .resolve_profile_path <- function(profile_name) {
-  if (!is.character(profile_name) || length(profile_name) != 1L ||
-      is.na(profile_name) || !grepl("^[A-Za-z0-9_]+$", profile_name)) {
-    return(NULL)
-  }
-  admin_path <- file.path(.imaging_analysis_option("home", "/var/lib/dsimaging"),
-                          "profiles", paste0(profile_name, ".yaml"))
-  if (file.exists(admin_path)) return(admin_path)
-
-  # Check the content-addressed stable copy of bundled profiles.
-  profiles_dir <- .stable_imaging_package_dir("profiles")
-  if (nzchar(profiles_dir)) {
-    candidate <- file.path(profiles_dir, paste0(profile_name, ".yaml"))
-    if (file.exists(candidate)) return(candidate)
-  }
-  NULL
+  .get_profile_path(profile_name)
 }
 
-#' Stable signature for radiomics extraction settings
+#' Stable public signature of the settings and feature selection that execute
 #' @keywords internal
 .radiomics_profile_signature <- function(profile) {
-  profile_name <- if (is.list(profile)) profile$name else as.character(profile)
-  profile_path <- .resolve_profile_path(profile_name)
-  profile_file_hash <- NULL
-  if (!is.null(profile_path) && file.exists(profile_path)) {
-    profile_file_hash <- digest::digest(file = profile_path, algo = "sha256")
-  }
-  compute_derivation_hash(
-    profile = profile,
-    profile_file = basename(profile_path %||% ""),
-    profile_file_hash = profile_file_hash
-  )
+  if (is.character(profile)) profile <- list(name = profile)
+  .effective_radiomics_profile(profile)$effective_settings_hash
 }
 
 # Legacy low-level orchestration entry points remain exported for package ABI

@@ -236,15 +236,15 @@ test_that("collection workflows reject an incomplete existing-mask index", {
     "complete admitted collection", fixed = TRUE)
 })
 
-test_that("S3 mask staging downloads into the dsHPC staging area", {
+test_that("S3 mask staging verifies admitted content without compute", {
   backend <- structure(list(type = "s3", config = list()),
     class = "dsimaging_backend")
   home <- tempfile("dshpc-home")
-  withr::local_options(list(dshpc.home = home, default.dshpc.home = home))
+  withr::local_options(list(dsimaging.staging_dir = home))
   private_id <- "PHI_PATIENT_701_SCAN_A"
 
   testthat::local_mocked_bindings(
-    backend_get_file = function(backend, uri, dest, overwrite = FALSE) {
+    backend_get_file = function(backend, uri, dest, overwrite = FALSE, version_id = NULL) {
       writeLines("mask", dest)
       invisible(dest)
     },
@@ -257,14 +257,15 @@ test_that("S3 mask staging downloads into the dsHPC staging area", {
     sample_id = private_id,
     dataset_id = "lung",
     backend = backend,
-    role = "masks"
+    role = "masks", content_hash = digest::digest(charToRaw("mask\n"),
+      algo = "sha256", serialize = FALSE), size = 5L
   )
 
   expect_true(file.exists(out))
   expect_false(grepl(private_id, out, fixed = TRUE))
   expect_match(
     gsub("\\\\", "/", out),
-    "/staging/dsimaging/[0-9a-f]{64}/masks/[0-9a-f]{64}\\.nii\\.gz$")
+    "/[0-9a-f]{64}/[0-9a-f]{64}\\.nii\\.gz$")
 })
 
 test_that("collection status works without a client-side dataset id", {

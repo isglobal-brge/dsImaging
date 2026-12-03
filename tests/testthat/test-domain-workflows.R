@@ -13,6 +13,8 @@ test_that("radiomics domain method composes a labelled dsHPC job", {
     .package = "dsHPC"
   )
   testthat::local_mocked_bindings(
+    .imaging_runtime_identity = function(...) strrep("c", 64),
+    .validate_radiomics_settings_file = function(...) invisible(TRUE),
     .authorized_imaging_dataset = function(handle_symbol, dataset_id = NULL,
                                            owner_env = NULL) {
       list(dataset_id = "lung1", handle = list(collection_snapshot = list(
@@ -58,10 +60,17 @@ test_that("radiomics domain method composes a labelled dsHPC job", {
   expect_identical(submitted$visibility, "global")
   expect_equal(submitted$steps[[2]]$runner, "pyradiomics_extract")
   expect_equal(submitted$steps[[3]]$publish_kind, "imaging_radiomics_asset")
+  expect_identical(submitted$steps[[3]]$runtime_identity, strrep("c", 64))
   expect_identical(submitted_unit, unit_selection)
   expect_match(submitted$steps[[2]]$config$dataset_id,
                "^dsctx_[0-9a-f]{64}$")
   expect_identical(anyDuplicated(names(submitted$steps[[2]]$config)), 0L)
+
+  combined <- dsImaging:::.dsr_encode(list(handle = "img", dataset_id = "lung1",
+    image_asset = "images", segmenter = list(
+      provider = "existing_mask_asset", mask_asset = "gtv"), profile = req$profile))
+  imagingProcessSegmentAndExtractDS(combined)
+  expect_identical(submitted$steps[[3]]$runtime_identity, strrep("c", 64))
 })
 
 test_that("exact asset map hashes are ordered and cover immutable identity", {

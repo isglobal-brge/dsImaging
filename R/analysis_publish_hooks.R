@@ -14,6 +14,25 @@
   }
 
   cfg <- step$config %||% list()
+  .verify_radiomics_snapshot(cfg)
+  runtime_identity <- step$runtime_identity
+  if (!is.character(runtime_identity) || length(runtime_identity) != 1L ||
+      is.na(runtime_identity) || !grepl("^[0-9a-f]{64}$", runtime_identity)) {
+    stop("Radiomics publication has no valid runtime identity.", call. = FALSE)
+  }
+  summary_path <- file.path(output_dir, "extraction_summary.json")
+  extraction_summary <- tryCatch({
+    size <- file.info(summary_path)$size
+    if (.imaging_runner_path_is_symlink(summary_path) ||
+        length(size) != 1L || is.na(size) || size > 1024^2) NULL else
+      jsonlite::fromJSON(summary_path, simplifyVector = FALSE)
+  }, error = function(e) NULL)
+  if (!is.list(extraction_summary) ||
+      !identical(extraction_summary$effective_settings_hash,
+                 cfg$settings_sha256)) {
+    stop("Radiomics output does not match the effective settings snapshot.",
+      call. = FALSE)
+  }
   deriv_hash <- step$derivation_hash %||% cfg$derivation_hash
   if (is.null(deriv_hash) && !is.null(step$config)) {
     deriv_hash <- compute_derivation_hash(
@@ -26,7 +45,9 @@
   provenance <- list(
     runner = step$runner %||% "pyradiomics",
     job_id = job_id,
-    config = step$config
+    config = step$config,
+    effective_settings_hash = cfg$settings_sha256,
+    runtime_identity = runtime_identity
   )
   provenance$output <- .imaging_output_metadata(output_dir)
   scope <- .imaging_publisher_scope(db, job_id)
@@ -536,7 +557,7 @@
   requeue_stale_claimed_items(generation_id)
 
   # Check how many per-image jobs for this generation are currently active
-  active_n <- dsHPC::count_active_jobs(paste0("%", generation_id, "%"))
+  active_n <- .imaging_hpc("count_active_jobs", paste0("%", generation_id, "%"))
 
   max_inflight <- .imaging_max_inflight()
   if (active_n >= max_inflight) return(invisible(NULL))
@@ -557,8 +578,7 @@
   if (!is.list(profile)) {
     profile <- list(name = spec$profile_name %||% profile, bin_width = 25L)
   }
-  profile <- .imaging_profile_spec(profile)
-  profile_name <- profile$name %||% spec$profile_name
+  profile <- .imaging_profile_spec(profile, check_exists = FALSE)
   processor <- paste0(segmenter$provider, "_", segmenter$task %||% "default")
   profile_signature <- .generation_profile_signature(spec, profile)
 
@@ -652,8 +672,6 @@
     image_path <- .stage_image_for_job(image_uri, sid, dataset_id, backend,
       image_root = image_root, snapshot = resolved$collection_snapshot)
 
-    settings_path <- .resolve_profile_path(profile_name)
-
     steps <- list()
     steps[[1]] <- list(
       type = "emit", output_name = "image_config",
@@ -674,7 +692,7 @@
     extract_config$image <- image_path
     extract_config$sample_id <- sid
     extract_config$generation_id <- generation_id
-    extract_config$settings_file <- settings_path %||% "default"
+    extract_config <- c(extract_config, spec$profile_snapshot)
     extract_config <- .normalise_extract_config(extract_config)
     if (!is.null(mask_root)) {
       mp <- .resolve_sample_mask(mask_root, sid, backend = backend,
@@ -684,8 +702,15 @@
           error = "Mask file not found")
         next
       }
+      mask_index <- .validated_mask_hash_index(backend, manifest,
+        segmenter$mask_asset %||% "masks", required = TRUE)
+      mask_record <- mask_index[mask_index$sample_id == sid, , drop = FALSE]
+      if (nrow(mask_record) != 1L) .snapshot_fail()
       extract_config$mask <- .stage_backend_file_for_job(mp, sid, dataset_id,
-        backend, role = "masks")
+        backend, role = "masks", content_hash = mask_hashes[[sid]],
+        size = if ("size" %in% names(mask_record)) mask_record$size[[1L]] else NULL,
+        version_id = if ("version_id" %in% names(mask_record))
+          mask_record$version_id[[1L]] else NULL)
       actual_mask_hash <- tryCatch(digest::digest(
         file = extract_config$mask, algo = "sha256"),
         error = function(e) NULL)
@@ -715,7 +740,7 @@
 
     tryCatch({
       spec_enc <- .dsr_encode(job_spec)
-      dsHPC::hpcSubmitInternal(spec_enc,
+      .imaging_hpc("hpcSubmitInternal", spec_enc,
         unit_selection = spec$dshpc_unit %||% NULL,
         tracking_id = tracking_id)
       record_item_status(

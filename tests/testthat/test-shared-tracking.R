@@ -174,26 +174,25 @@ test_that("direct workflows submit one idempotent primary under a logical root",
   expect_identical(workflow$action, "job")
 })
 
-test_that("shared imaging reuse changes with the installed runtime contract", {
-  runtime_identity <- strrep("a", 64)
-  reuse_keys <- character(0)
+test_that("runtime identity scopes capabilities and binds the derivation", {
+  seals <- list(`radiomics-cpu` = strrep("a", 64),
+                `segmentation-gpu` = strrep("b", 64))
   testthat::local_mocked_bindings(
-    hpcRuntimeIdentityInternal = function(unit_selection = NULL)
-      runtime_identity,
-    hpcTrackingCreateInternal = function(reuse_key = NULL, kind = "analysis") {
-      reuse_keys <<- c(reuse_keys, reuse_key)
-      list(tracking_id = paste0(
-        "trk_11111111-2222-4333-8444-", sprintf("%012d", length(reuse_keys))),
-        state = "queued", is_done = FALSE, kind = kind, reused = FALSE)
-    },
-    .package = "dsHPC")
-
-  dsImaging:::.imaging_tracking_create("feature_table", strrep("b", 64))
-  runtime_identity <- strrep("c", 64)
-  dsImaging:::.imaging_tracking_create("feature_table", strrep("b", 64))
-
-  expect_length(reuse_keys, 2L)
-  expect_false(identical(reuse_keys[[1L]], reuse_keys[[2L]]))
+    .imaging_capability_identity = function(capability) seals[[capability]],
+    .imaging_hpc = function(operation, ...) {
+      if (operation == "runtime_revision") return(strrep("f", 64))
+      stop("Unexpected compute operation")
+    }, .package = "dsImaging")
+  first <- dsImaging:::.imaging_runtime_identity(capabilities = "radiomics-cpu")
+  seals$`segmentation-gpu` <- strrep("c", 64)
+  expect_identical(dsImaging:::.imaging_runtime_identity(capabilities = "radiomics-cpu"), first)
+  seals$`radiomics-cpu` <- strrep("d", 64)
+  changed <- dsImaging:::.imaging_runtime_identity(capabilities = "radiomics-cpu")
+  expect_false(identical(first, changed))
+  expect_error(dsImaging:::.imaging_generation_runtime_identity(list(
+    runtime_identity = first, capabilities = "radiomics-cpu")), "changed")
+  expect_false(identical(compute_derivation_hash(runtime_identity = first),
+    compute_derivation_hash(runtime_identity = changed)))
 })
 
 test_that("a new session recovers a collection only through its admitted handle", {

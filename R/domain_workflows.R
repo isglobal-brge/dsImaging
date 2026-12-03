@@ -13,7 +13,8 @@ imagingProcessRadiomicsCollectionDS <- function(request_encoded) {
   owner_env <- parent.frame()
   req <- .imaging_allowed_list(.imaging_request(request_encoded),
     c("handle", "dataset_id", "segmenter", "mask_asset", "profile",
-      "batch_size", "name"), "workflow request")
+      "batch_size", "name", "expected_effective_settings_fingerprint"),
+    "workflow request")
   context <- .imaging_authorized_request(req, owner_env)
   req <- context$request
   dataset_id <- context$authorized$dataset_id
@@ -22,19 +23,23 @@ imagingProcessRadiomicsCollectionDS <- function(request_encoded) {
          mask_asset = req$mask_asset %||% "masks"))
   profile <- .imaging_profile_spec(req$profile %||%
     list(name = "ibsi_ct_3d_v1", bin_width = 25))
+  .imaging_require_capability("radiomics-cpu", "pyradiomics_extract")
+  .imaging_require_segmenter(segmenter)
   visibility <- "global"
   batch_size <- as.integer(req$batch_size %||% 10L)
   if (length(batch_size) != 1L || is.na(batch_size) || batch_size < 1L ||
       batch_size > 100L) {
     stop("batch_size must be between 1 and 100.", call. = FALSE)
   }
-  unit_selection <- dsHPC::hpcUnitSelectionInternal(owner_env,
+  unit_selection <- .imaging_hpc("hpcUnitSelectionInternal", owner_env,
     default_label = "dsImaging")
 
   scan <- tryCatch(
     .imaging_radiomics_scan_collection(dataset_id, segmenter, profile,
       visibility, resolved_override = context$authorized,
-      unit_selection = unit_selection),
+      unit_selection = unit_selection,
+      expected_effective_settings_fingerprint =
+        req$expected_effective_settings_fingerprint),
     error = function(e) stop(
       "Collection processing could not be initialized.", call. = FALSE))
   if (identical(scan$action, "reuse_asset")) {
@@ -85,10 +90,11 @@ imagingProcessRadiomicsAssetDS <- function(request_encoded) {
   profile <- .imaging_profile_spec(req$profile %||%
     list(name = "ibsi_ct_3d_v1", bin_width = 25))
   visibility <- "global"
-  unit_selection <- dsHPC::hpcUnitSelectionInternal(owner_env,
+  unit_selection <- .imaging_hpc("hpcUnitSelectionInternal", owner_env,
     default_label = "dsImaging")
   runtime_identity <- .imaging_runtime_identity(unit_selection)
-  profile_signature <- .radiomics_profile_signature(profile)
+  effective_profile <- .effective_radiomics_profile(profile, snapshot = TRUE)
+  profile_signature <- effective_profile$effective_settings_hash
 
   worker_assets <- c(image_asset, mask_asset)
   worker_manifest <- .imaging_worker_manifest(
@@ -120,7 +126,7 @@ imagingProcessRadiomicsAssetDS <- function(request_encoded) {
   config <- profile
   config$mask_asset <- mask_asset
   config$image_asset <- image_asset
-  config$settings_file <- .resolve_profile_path(profile$name)
+  config <- c(config, .radiomics_snapshot_config(effective_profile))
   config$dataset_id <- worker_dataset_id
   config$worker_context <- .imaging_worker_context_file(worker_dataset_id)
   publish_step <- .imaging_step_publish_asset(dataset_id, "radiomics",
@@ -129,6 +135,7 @@ imagingProcessRadiomicsAssetDS <- function(request_encoded) {
   publish_step$runner <- "pyradiomics_extract"
   publish_step$config <- config
   publish_step$derivation_hash <- hash
+  publish_step$runtime_identity <- runtime_identity
   publish_step$tracking_output <- TRUE
 
   job <- .imaging_job(label = "dsImaging",
@@ -170,9 +177,11 @@ imagingProcessSegmentationCollectionDS <- function(request_encoded) {
     return(.imaging_source_asset_handle(
       segmenter$mask_asset, dataset_id, owner_env))
   }
-  unit_selection <- dsHPC::hpcUnitSelectionInternal(owner_env,
+  .imaging_require_segmenter(segmenter)
+  unit_selection <- .imaging_hpc("hpcUnitSelectionInternal", owner_env,
     default_label = "dsImaging")
-  runtime_identity <- .imaging_runtime_identity(unit_selection)
+  runtime_identity <- .imaging_runtime_identity(unit_selection,
+    .imaging_capabilities_for_segmenter(segmenter))
   image_asset <- .imaging_safe_name(req$image_asset %||% "images",
                                     "image_asset")
   visibility <- "global"
@@ -244,10 +253,13 @@ imagingProcessSegmentAndExtractDS <- function(request_encoded) {
   profile <- .imaging_profile_spec(req$profile %||%
     list(name = "ibsi_ct_3d_v1", bin_width = 25))
   visibility <- "global"
-  unit_selection <- dsHPC::hpcUnitSelectionInternal(owner_env,
+  .imaging_require_segmenter(segmenter)
+  unit_selection <- .imaging_hpc("hpcUnitSelectionInternal", owner_env,
     default_label = "dsImaging")
-  runtime_identity <- .imaging_runtime_identity(unit_selection)
-  profile_signature <- .radiomics_profile_signature(profile)
+  runtime_identity <- .imaging_runtime_identity(unit_selection,
+    c("radiomics-cpu", .imaging_capabilities_for_segmenter(segmenter)))
+  effective_profile <- .effective_radiomics_profile(profile, snapshot = TRUE)
+  profile_signature <- effective_profile$effective_settings_hash
 
   existing_mask <- identical(
     segmenter$provider, "existing_mask_asset")
@@ -333,7 +345,7 @@ imagingProcessSegmentAndExtractDS <- function(request_encoded) {
   extract_config <- profile
   extract_config$mask_asset <- mask_asset_for_extract
   extract_config$image_asset <- image_asset
-  extract_config$settings_file <- .resolve_profile_path(profile$name)
+  extract_config <- c(extract_config, .radiomics_snapshot_config(effective_profile))
   extract_config$dataset_id <- worker_dataset_id
   extract_config$worker_context <- worker_context
   radiomics_publish_step <- .imaging_step_publish_asset(dataset_id, "radiomics",
@@ -341,6 +353,7 @@ imagingProcessSegmentAndExtractDS <- function(request_encoded) {
   radiomics_publish_step$runner <- "pyradiomics_extract"
   radiomics_publish_step$config <- extract_config
   radiomics_publish_step$derivation_hash <- full_hash
+  radiomics_publish_step$runtime_identity <- runtime_identity
   radiomics_publish_step$tracking_output <- TRUE
   extract_step <- .imaging_step_run_artifact("pyradiomics_extract",
     config = extract_config)
@@ -479,7 +492,7 @@ imagingRecoverWorkflowDS <- function(tracking_id, handle_symbol = "img") {
                  collection_seal)) {
     stop("Shared imaging workflow is unavailable.", call. = FALSE)
   }
-  tracking_status <- dsHPC::hpcTrackingStatusInternal(tracking_id)
+  tracking_status <- .imaging_hpc("hpcTrackingStatusInternal", tracking_id)
   if (!is.list(tracking_status) ||
       !identical(tracking_status$tracking_id, tracking_id)) {
     stop("Shared imaging workflow is unavailable.", call. = FALSE)
@@ -527,7 +540,7 @@ imagingCollectionStatusDS <- function(reference_symbol) {
   if (identical(workflow$action, "reuse_asset") ||
       identical(workflow$action, "published")) {
     .authorize_workflow_private_asset(workflow$asset_id, workflow_context)
-    result <- list(state = "ACTIVE", is_done = TRUE,
+    result <- list(state = "PUBLISHED", is_done = TRUE,
                    asset_id = workflow$asset_id)
     tracking_id <- .imaging_tracking_id(
       workflow$tracking_id %||% NULL, required = FALSE)
@@ -551,6 +564,11 @@ imagingCollectionStatusDS <- function(reference_symbol) {
     .imaging_tracking_finish_generation(workflow$generation_id,
       success = FALSE)
     state <- if (identical(state, "CANCELLED")) "CANCELLED" else "FAILED"
+  }
+  if (isTRUE(status$is_done) && !failed) {
+    # Completion means a validated, reusable asset, not merely finished child
+    # jobs. Finalization also seals the logical root used by recovery and wait.
+    return(.imaging_collection_publish(reference_symbol, owner_env))
   }
   result <- list(state = state, is_done = isTRUE(status$is_done))
   if (!is.null(tracking_id)) result$tracking_id <- tracking_id
@@ -598,7 +616,7 @@ imagingCollectionPublishDS <- function(reference_symbol) {
   if (identical(workflow$action, "reuse_asset") ||
       identical(workflow$action, "published")) {
     .authorize_workflow_private_asset(workflow$asset_id, workflow_context)
-    result <- list(state = "ACTIVE", asset_id = workflow$asset_id)
+    result <- list(state = "PUBLISHED", is_done = TRUE, asset_id = workflow$asset_id)
     tracking_id <- .imaging_tracking_id(
       workflow$tracking_id %||% NULL, required = FALSE)
     if (!is.null(tracking_id)) result$tracking_id <- tracking_id
@@ -613,7 +631,7 @@ imagingCollectionPublishDS <- function(reference_symbol) {
   .update_imaging_workflow(reference_symbol, workflow,
                            owner_env = owner_env)
   .authorize_workflow_private_asset(published$asset_id, workflow_context)
-  result <- list(state = "ACTIVE", asset_id = published$asset_id)
+  result <- list(state = "PUBLISHED", is_done = TRUE, asset_id = published$asset_id)
   tracking_id <- .imaging_tracking_id(
     workflow$tracking_id %||% NULL, required = FALSE)
   if (!is.null(tracking_id)) result$tracking_id <- tracking_id
@@ -631,7 +649,37 @@ imagingCollectionPublishDS <- function(reference_symbol) {
 #' @export
 imagingWorkflowStatusDS <- function(reference_symbol) {
   .dsimaging_require_literal_arguments()
-  .imaging_workflow_status(reference_symbol, parent.frame())
+  owner_env <- parent.frame()
+  result <- .imaging_workflow_status(reference_symbol, owner_env)
+  .imaging_workflow_fingerprints(reference_symbol, result, owner_env)
+}
+
+.imaging_workflow_fingerprints <- function(reference_symbol, result, owner_env) {
+  workflow <- .resolve_imaging_workflow(reference_symbol, owner_env = owner_env)
+  scientific <- runtime <- NULL
+  if (!is.null(workflow$generation_id)) {
+    generation <- get_generation(workflow$generation_id)
+    spec <- tryCatch(jsonlite::fromJSON(generation$spec_json,
+      simplifyVector = FALSE), error = function(e) NULL)
+    scientific <- spec$profile_signature
+    runtime <- spec$runtime_identity
+  } else if (!is.null(result$asset_id)) {
+    db <- .asset_db_connect()
+    on.exit(.asset_db_close(db), add = TRUE)
+    asset <- .asset_get(db, result$asset_id)
+    provenance <- tryCatch(jsonlite::fromJSON(asset$provenance_json,
+      simplifyVector = FALSE), error = function(e) NULL)
+    scientific <- provenance$effective_settings_hash
+    runtime <- provenance$runtime_identity
+  }
+  fields <- list(effective_settings_fingerprint = scientific,
+                 runtime_fingerprint = runtime)
+  for (field in names(fields)) {
+    value <- fields[[field]]
+    if (is.character(value) && length(value) == 1L && !is.na(value) &&
+        grepl("^[0-9a-f]{64}$", value)) result[[field]] <- value
+  }
+  result
 }
 
 #' @keywords internal
@@ -645,7 +693,7 @@ imagingWorkflowStatusDS <- function(reference_symbol) {
   }
   if (identical(workflow$action, "reuse_asset")) {
     .authorize_workflow_private_asset(workflow$asset_id, workflow_context)
-    result <- list(state = "ACTIVE", is_done = TRUE,
+    result <- list(state = "PUBLISHED", is_done = TRUE,
                    asset_id = workflow$asset_id)
     tracking_id <- .imaging_tracking_id(
       workflow$tracking_id %||% NULL, required = FALSE)
@@ -653,11 +701,11 @@ imagingWorkflowStatusDS <- function(reference_symbol) {
     return(result)
   }
   if (identical(workflow$action, "source_asset")) {
-    return(list(state = "ACTIVE", is_done = TRUE))
+    return(list(state = "PUBLISHED", is_done = TRUE))
   }
   if (identical(workflow$action, "tracking")) {
     tracking_id <- .imaging_tracking_id(workflow$tracking_id)
-    status <- tryCatch(dsHPC::hpcTrackingStatusInternal(tracking_id),
+    status <- tryCatch(.imaging_hpc("hpcTrackingStatusInternal", tracking_id),
                        error = function(e) NULL)
     if (is.null(status) || !is.character(status$state) ||
         length(status$state) != 1L || is.na(status$state) ||
@@ -701,7 +749,7 @@ imagingWorkflowStatusDS <- function(reference_symbol) {
   tracking_id <- .imaging_tracking_id(
     workflow$tracking_id %||% NULL, required = FALSE)
   tracking_status <- if (is.null(tracking_id)) NULL else tryCatch(
-    dsHPC::hpcTrackingStatusInternal(tracking_id), error = function(e) NULL)
+    .imaging_hpc("hpcTrackingStatusInternal", tracking_id), error = function(e) NULL)
   if (is.list(tracking_status) && isTRUE(tracking_status$is_done)) {
     tracked_asset <- tryCatch(.imaging_workflow_shared_asset(workflow),
                               error = function(e) NULL)
@@ -727,7 +775,7 @@ imagingWorkflowStatusDS <- function(reference_symbol) {
     }
   }
 
-  status <- tryCatch(dsHPC::hpcStatusInternal(workflow$job,
+  status <- tryCatch(.imaging_hpc("hpcStatusInternal", workflow$job,
     required_label = "dsImaging"), error = function(e) NULL)
   if (is.null(status)) {
     stop("Workflow status is unavailable.", call. = FALSE)
@@ -762,10 +810,11 @@ imagingWorkflowStatusDS <- function(reference_symbol) {
   missing_result <- state %in% c("FINISHED", "PUBLISHED") && is.null(asset_id)
   if (!is.null(tracking_id) &&
       (!state %in% c("FINISHED", "PUBLISHED") || missing_result)) {
-    dsHPC::hpcTrackingFinishInternal(tracking_id, success = FALSE)
+    .imaging_hpc("hpcTrackingFinishInternal", tracking_id, success = FALSE)
   }
   workflow$action <- "terminal"
-  workflow$state <- if (missing_result) "FAILED" else state
+  workflow$state <- if (missing_result) "FAILED" else if (!is.null(asset_id)) "PUBLISHED" else state
+  state <- workflow$state
   workflow$worker_context_id <- NULL
   workflow$job <- NULL
   workflow$asset_id <- asset_id
@@ -980,31 +1029,30 @@ imagingListGenerationsDS <- function(dataset_id = NULL, state = NULL) {
   .legacy_imaging_ds_disabled("imagingListGenerationsDS")
 }
 
-#' Describe a radiomics profile
+#' Describe effective radiomics settings without exposing administrator paths
 #' @param profile_name Profile name.
+#' @param profile_json Optional B64/JSON profile specification with overrides.
 #' @export
-imagingDescribeProfileDS <- function(profile_name) {
+imagingDescribeProfileDS <- function(profile_name, profile_json = NULL) {
   .dsimaging_require_literal_arguments()
   profile_name <- .required_scalar(.decode_maybe(profile_name), "profile_name")
-  profile <- tryCatch(
-    suppressWarnings(read_radiomics_profile(profile_name)),
-    error = function(e) stop("Profile description is unavailable.",
-                             call. = FALSE))
-  feature_classes <- names(profile$featureClass %||%
-    profile$feature_classes %||% list())
-  image_types <- names(profile$imageType %||%
-    profile$image_types %||% list())
+  effective <- tryCatch({
+    profile <- if (is.null(profile_json)) list(name = profile_name) else
+      .imaging_request(profile_json)
+    if (!identical(profile$name, profile_name)) stop("Profile name mismatch.")
+    suppressWarnings(.effective_radiomics_profile(profile))
+  }, error = function(e) stop("Profile description is unavailable.", call. = FALSE))
   safe_names <- function(values) {
     values <- unique(as.character(values))
     values[!is.na(values) & grepl("^[A-Za-z][A-Za-z0-9_]{0,63}$", values)]
   }
-  # Admin YAML is configuration, not public metadata. Project only a fixed
-  # structural schema and never echo arbitrary keys, paths, or secret hints.
-  out <- list(
-    name = profile_name,
-    feature_classes = safe_names(feature_classes),
-    image_types = safe_names(image_types)
-  )
+  # The hash contains only scientific configuration. The profile's raw settings
+  # and source locations are deliberately absent from this closed projection.
+  out <- list(name = profile_name,
+    feature_classes = safe_names(names(effective$document$pyradiomics$featureClass)),
+    image_types = safe_names(names(effective$document$pyradiomics$imageType)),
+    schema_version = effective$document$schema_version,
+    effective_settings_hash = effective$effective_settings_hash)
   out$metadata <- .aerts_profile_metadata(profile_name)
   out
 }
@@ -1287,27 +1335,37 @@ imagingListProfilesDS <- function() {
 
 #' Validate and canonicalise a radiomics profile without accepting a path
 #' @keywords internal
-.imaging_profile_spec <- function(profile) {
+.imaging_profile_spec <- function(profile, check_exists = TRUE) {
   allowed <- c("name", "bin_width", "force2D", "normalize",
     "resampled_spacing", "feature_classes", "image_types",
-    "selected_features", "voxel_based", "kernel_radius")
+    "selected_features")
   profile <- .imaging_allowed_list(profile, allowed, "profile")
   name <- .imaging_safe_name(profile$name, "profile name")
-  if (is.null(.resolve_profile_path(name))) {
+  if (identical(name, "voxel_map_firstorder_v1")) {
+    stop("Voxel radiomics is unavailable in this release.", call. = FALSE)
+  }
+  if (isTRUE(check_exists) && is.null(.get_profile_path(name))) {
     stop("Unknown radiomics profile.", call. = FALSE)
   }
   out <- list(name = name)
   if (!is.null(profile$bin_width)) out$bin_width <- .imaging_scalar_number(
     profile$bin_width, "bin_width", min = .Machine$double.eps, max = 1e6)
-  for (field in c("force2D", "normalize", "voxel_based")) {
+  for (field in c("force2D", "normalize")) {
     if (!is.null(profile[[field]])) {
       out[[field]] <- .imaging_scalar_logical(profile[[field]], field)
     }
   }
   if (!is.null(profile$resampled_spacing)) {
-    out$resampled_spacing <- .imaging_csv_values(profile$resampled_spacing,
-      "resampled_spacing", numeric = TRUE, min = .Machine$double.eps,
-      max = 1000, max_items = 3L)
+    spacing <- unlist(profile$resampled_spacing, use.names = FALSE)
+    if (length(spacing) == 1L && is.character(spacing)) {
+      spacing <- strsplit(spacing, ",", fixed = TRUE)[[1L]]
+    }
+    spacing <- suppressWarnings(as.numeric(spacing))
+    if (length(spacing) != 3L || anyNA(spacing) || any(!is.finite(spacing)) ||
+        any(spacing <= 0) || any(spacing > 1000)) {
+      stop("resampled_spacing must contain three positive spacings.", call. = FALSE)
+    }
+    out$resampled_spacing <- paste(spacing, collapse = ",")
   }
   if (!is.null(profile$feature_classes)) {
     out$feature_classes <- .imaging_csv_values(profile$feature_classes,
@@ -1333,9 +1391,6 @@ imagingListProfilesDS <- function() {
     }
     out$selected_features <- selected
   }
-  if (!is.null(profile$kernel_radius)) out$kernel_radius <-
-    .imaging_scalar_number(profile$kernel_radius, "kernel_radius",
-      min = 1, max = 100, integer = TRUE)
   out
 }
 
@@ -1584,11 +1639,11 @@ imagingListProfilesDS <- function() {
   job$.owner <- .dsr_owner_id()
   result <- tryCatch(
     if (is.null(unit_selection)) {
-      dsHPC::hpcSubmitInternal(.dsr_encode(job), session_env = owner_env,
+      .imaging_hpc("hpcSubmitInternal", .dsr_encode(job), session_env = owner_env,
         tracking_id = tracking_id, tracking_role = "primary",
         tracking_finalize = TRUE)
     } else {
-      dsHPC::hpcSubmitInternal(.dsr_encode(job),
+      .imaging_hpc("hpcSubmitInternal", .dsr_encode(job),
         unit_selection = unit_selection, tracking_id = tracking_id,
         tracking_role = "primary", tracking_finalize = TRUE)
     },
@@ -1596,7 +1651,7 @@ imagingListProfilesDS <- function() {
       tryCatch(.unregister_imaging_worker_context(worker_context_id),
                error = function(e2) NULL)
       if (!isTRUE(tracking$reused)) {
-        tryCatch(dsHPC::hpcTrackingFinishInternal(
+        tryCatch(.imaging_hpc("hpcTrackingFinishInternal",
           tracking_id, success = FALSE), error = function(e2) NULL)
       }
       stop("Imaging workflow submission failed.", call. = FALSE)
@@ -1667,10 +1722,13 @@ imagingListProfilesDS <- function() {
   dataset_id <- context$authorized$dataset_id
   runner <- .imaging_safe_name(req$runner, "runner")
   contract <- .imaging_runner_contract(runner)
+  required_runner <- if (identical(runner, "image_preprocess")) "dsimaging_image_preprocess" else runner
+  .imaging_require_capability(.imaging_capabilities_for_runner(required_runner), required_runner)
   config <- .imaging_runner_config(runner, req$config %||% list())
-  unit_selection <- dsHPC::hpcUnitSelectionInternal(owner_env,
+  unit_selection <- .imaging_hpc("hpcUnitSelectionInternal", owner_env,
     default_label = "dsImaging")
-  runtime_identity <- .imaging_runtime_identity(unit_selection)
+  runtime_identity <- .imaging_runtime_identity(unit_selection,
+    .imaging_capabilities_for_runner(runner))
   execution_runner <- if (identical(runner, "image_preprocess")) {
     "dsimaging_image_preprocess"
   } else runner
