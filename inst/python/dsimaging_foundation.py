@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Frozen Pai CT feature extraction, with local preprocessing before delegation.
 
-Historical transforms reproduce foundation-cancer-image-biomarker 0.0.1a21.
-The explicitly selected current alternative follows upstream commit
-1f1c0c8725c110c9c70cb466467a55e3160760c9. Numerical real-weight parity is a
+The research profile follows the 2023 SimpleITK dataset/extraction pipeline.
+The two package profiles retain the separate 0.0.1a21 and 1f1c0c8 transforms;
+neither package profile reproduces the released feature tables. Real-weight parity is a
 separate gate, exercised by pod/run_pai_parity.py, never inferred from tests.
 Only a fixed 50x50x50 float32 patch and a fresh random token leave preprocessing.
 """
@@ -27,8 +27,9 @@ import zipfile
 
 HISTORICAL = "pai_ct_historical_a21"
 CURRENT = "pai_ct_current_1f1c0c8"
+RESEARCH = "pai_ct_research_sitk_v1"
 SYNTHETIC = "pai_ct_synthetic_v1"
-PROFILES = (HISTORICAL, CURRENT, SYNTHETIC)
+PROFILES = (RESEARCH, HISTORICAL, CURRENT, SYNTHETIC)
 RISK_THRESHOLD = 0.460321433153684
 ENCODER_SHA256 = "8cc92ec452d1099a6de6bbfdb9e124c79d750e513a86ce6be6d91d187aca4bc2"
 HEAD_SHA256 = "cc9302aee752c2ebe8289e1456da49dc258fb26ef8d2ec2645b05889f29e4da9"
@@ -62,6 +63,20 @@ def stage_bundle_file(source, destination):
 def profile_contract(profile):
     if profile not in PROFILES:
         raise ValueError("Unapproved foundation profile")
+    if profile == RESEARCH:
+        return dict(schema_version=1, profile=profile, patch_shape=list(PATCH_SHAPE),
+                    feature_order="feature_0001..feature_4096", seed="LPS millimetres",
+                    upstream_commit="d1bdf822a6e9d67ab54fe9752f5326aefbcbcc40",
+                    upstream_pipeline="SSLRadiomicsDataset; experiments/extract_features.yaml; task3 orient=False",
+                    order=["SimpleITK_ReadImage_float32_HU",
+                           "resample_1mm_linear_native_origin_direction_round_size_times_spacing_default_HU_-1024",
+                           "physical_LPS_seed_to_continuous_index_truncate_toward_zero",
+                           "SimpleITK_slice_center_minus25_to_center_plus25",
+                           "DICOMOrient_patch_LPS", "array_zyx_channel_first",
+                           "symmetric_pad_raw_HU_0_to_50", "normalize_(HU+1024)/3072_unclipped"],
+                    input_dtype_note="float32 before interpolation, numerically validated against four released rows",
+                    synthetic_only=False, risk="1 - Pr(class 1: survival)", risk_threshold=RISK_THRESHOLD)
+    # Keep existing contracts and hashes immutable for already admitted jobs.
     return dict(schema_version=1, profile=profile, patch_shape=list(PATCH_SHAPE),
                 feature_order="feature_0001..feature_4096", seed="LPS millimetres",
                 historical_package="0.0.1a21", current_commit="1f1c0c8725c110c9c70cb466467a55e3160760c9",
@@ -98,13 +113,51 @@ def _finite_seed(seed):
     return tuple(float(x) for x in seed)
 
 
-def preprocess_real(path, seed, profile=HISTORICAL):
-    """Use MONAI's complete-volume geometry before cropping; never approximate it.
+def preprocess_research(path, seed):
+    """2023 SSLRadiomicsDataset geometry, using floating-point HU volumes.
 
-    Pre-cropping the native CT can change MONAI's resampling grid and edge values.
+    Source: AIM-Harvard/foundation-cancer-image-biomarker at d1bdf822,
+    fmcib/datasets/{utils,ssl_radiomics_dataset}.py and
+    experiments/extract_features.yaml (task 3: orient=False).
+    Original conversion/runtime metadata are not published. Float resampling
+    reproduces the retained released rows; retaining integer CT type does not.
+    """
+    import numpy as np
+    import SimpleITK as sitk
+    import torch
+    from monai import transforms as T
+    seed = _finite_seed(seed)
+    image = sitk.ReadImage(str(path), sitk.sitkFloat32)
+    if image.GetDimension() != 3 or image.GetNumberOfComponentsPerPixel() != 1:
+        raise ValueError("Research preprocessing requires a scalar 3D CT")
+    size = [int(round(n * spacing)) for n, spacing in zip(image.GetSize(), image.GetSpacing())]
+    image = sitk.Resample(image, size, sitk.Transform(), sitk.sitkLinear,
+                          image.GetOrigin(), [1.0, 1.0, 1.0], image.GetDirection(),
+                          -1024.0, sitk.sitkFloat32)
+    center = [int(x) for x in image.TransformPhysicalPointToContinuousIndex(seed)]
+    crop = sitk.SliceImageFilter()
+    crop.SetStart([c - 25 for c in center])
+    crop.SetStop([c + 25 for c in center])
+    patch = sitk.DICOMOrient(crop.Execute(image), "LPS")
+    # GetArrayFromImage already supplies z,y,x. The 2023 graph pads raw HU
+    # before normalization: padded zero HU becomes 1/3, not normalized zero.
+    value = torch.from_numpy(sitk.GetArrayFromImage(patch)).unsqueeze(0)
+    value = T.SpatialPad((50, 50, 50))(value)
+    value = T.NormalizeIntensity(subtrahend=-1024, divisor=3072)(value)
+    if tuple(value.shape) != PATCH_SHAPE or not bool(torch.isfinite(value).all()):
+        raise ValueError("Research preprocessing did not produce a finite 50-cube")
+    return np.asarray(value.detach().cpu(), dtype="<f4").tobytes(order="C")
+
+
+def preprocess_real(path, seed, profile=RESEARCH):
+    """Apply the selected full-volume resampling recipe before cropping.
+
+    Pre-cropping the native CT can change resampling grids and edge values.
     Therefore this entire transform runs at the site, and the final tensor is the
     delegation ROI. No full volume, physical coordinates or source header travels.
     """
+    if profile == RESEARCH:
+        return preprocess_research(path, seed)
     if profile not in (HISTORICAL, CURRENT):
         raise ValueError("A real preprocessing profile is required")
     seed = _finite_seed(seed)
@@ -297,7 +350,7 @@ def real_network(bundle, device="cpu"):
     return network, coef, intercept
 
 
-def infer(archive, output, profile=HISTORICAL, model_root=None, registry=None, device="cpu"):
+def infer(archive, output, profile=RESEARCH, model_root=None, registry=None, device="cpu"):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     if profile not in PROFILES:

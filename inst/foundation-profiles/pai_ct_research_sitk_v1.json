@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "profile": "pai_ct_research_sitk_v1",
+  "patch_shape": [
+    1,
+    50,
+    50,
+    50
+  ],
+  "feature_order": "feature_0001..feature_4096",
+  "seed": "LPS millimetres",
+  "upstream_commit": "d1bdf822a6e9d67ab54fe9752f5326aefbcbcc40",
+  "upstream_pipeline": "SSLRadiomicsDataset; experiments/extract_features.yaml; task3 orient=False",
+  "order": [
+    "SimpleITK_ReadImage_float32_HU",
+    "resample_1mm_linear_native_origin_direction_round_size_times_spacing_default_HU_-1024",
+    "physical_LPS_seed_to_continuous_index_truncate_toward_zero",
+    "SimpleITK_slice_center_minus25_to_center_plus25",
+    "DICOMOrient_patch_LPS",
+    "array_zyx_channel_first",
+    "symmetric_pad_raw_HU_0_to_50",
+    "normalize_(HU+1024)/3072_unclipped"
+  ],
+  "input_dtype_note": "float32 before interpolation, numerically validated against four released rows",
+  "synthetic_only": false,
+  "risk": "1 - Pr(class 1: survival)",
+  "risk_threshold": 0.460321433153684,
+  "preprocessing_sha256": "53f266c0c41fd08b4db2e77926fe3de733f6d627a62caf4800b98e824bc80adc",
+  "model_content_sha256": "ee9abc6382afeaa1b47e8b73851a1b4d18f7e263f76060bf45e27dd2d98a4cf5"
+}

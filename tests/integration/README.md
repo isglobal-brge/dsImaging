@@ -74,8 +74,9 @@ evaluation$meta_analysis
 ```
 
 The stand-in is explicitly selected with `pai_ct_synthetic_v1`. Production
-`ds.imaging.foundation_model(conns)` defaults to `pai_ct_historical_a21` and
-requires the real pinned bundle/runtime. Real feature parity is a separate pod
+`ds.imaging.foundation_model(conns, profile="pai_ct_research_sitk_v1")`
+selects the released-feature pipeline and requires the real pinned bundle/runtime.
+Upgrade dsImagingClient alongside the server to admit this profile. Real feature parity is a separate pod
 gate described in [../../pod/README.md](../../pod/README.md).
 
 `voxel_analyst.R` is the voxel-map analyst script: run `voxel_submit(conns)`,

@@ -3,7 +3,7 @@
 
 No individual-level input or result is a DataSHIELD response. This is a private,
 administrator-operated public-sample parity experiment on the compute pod.
-Nonzero exit means the historical numerical gate is unmet, not a clinical result.
+Nonzero exit means a selected profile failed its numerical gate, not a clinical result.
 """
 import argparse
 import csv
@@ -12,10 +12,13 @@ import hashlib
 import importlib.metadata
 import json
 import math
+import os
 from pathlib import Path
+import platform
 import shutil
 import sys
 import tempfile
+import time
 import uuid
 import zipfile
 
@@ -29,6 +32,18 @@ SAMPLES = {
     "R01-001": ("samples/R01-001-diagnostic-CT.zip", "idc-pai/nsclc-radiogenomics_foundation_features.csv", "Case ID"),
     "R01-002": ("samples/R01-002-diagnostic-CT.zip", "idc-pai/nsclc-radiogenomics_foundation_features.csv", "Case ID"),
 }
+MODES = {"research": (fm.RESEARCH,), "package-a21": (fm.HISTORICAL,),
+         "package-1f1c0c8": (fm.CURRENT,), "all": (fm.RESEARCH, fm.HISTORICAL, fm.CURRENT),
+         # Existing CLI spellings retain their original meaning, not their old
+         # unsupported assertion about the provenance of the released tables.
+         "historical": (fm.HISTORICAL,), "current": (fm.CURRENT,),
+         "both": (fm.HISTORICAL, fm.CURRENT)}
+
+
+def profile_results(cases):
+    profiles = dict.fromkeys(x["profile"] for x in cases)
+    return {p: all(x["features_pass"] and x["risk_pass"] for x in cases if x["profile"] == p)
+            for p in profiles}
 
 
 def verified(evidence, relative, inventory):
@@ -132,13 +147,18 @@ def dicom_to_nrrd(archive, temporary, output):
     if len(ids) != 1:
         raise ValueError("CT archive must contain exactly one GDCM series")
     names = generator.GetFileNames(ids[0])
+    # Float HU is intentional: integer-preserving resampling does not match
+    # the released features. Preserve native geometry in the NRRD container.
     image = itk.imread(names, itk.F)
     if len(itk.size(image)) != 3:
         raise ValueError("CT conversion did not yield one 3D image")
     itk.imwrite(image, str(output), compression=True)
     return dict(series_uid=str(ids[0]), instances=len(names),
                 size=list(map(int, itk.size(image))), spacing=list(map(float, itk.spacing(image))),
-                origin_lps=list(map(float, itk.origin(image))), output_sha256=fm.sha256_file(output))
+                origin_lps=list(map(float, itk.origin(image))),
+                direction=itk.array_from_matrix(image.GetDirection()).tolist(),
+                converter="ITK/GDCM ImageSeriesReader -> float32 HU NRRD; no reorientation/resampling",
+                output_sha256=fm.sha256_file(output))
 
 
 def main():
@@ -146,13 +166,22 @@ def main():
     parser.add_argument("--evidence", required=True, type=Path)
     parser.add_argument("--models", type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--mode", choices=("historical", "current", "both"), default="historical")
+    parser.add_argument("--mode", choices=tuple(MODES), default="research",
+                        help="Research SimpleITK pipeline (default); package profiles are comparators")
+    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--retain-patches", action="store_true",
+                        help="Keep private patch archives for identical-input numerical comparisons")
     parser.add_argument("--head-only", action="store_true")
     parser.add_argument("--cases", nargs="+", choices=tuple(SAMPLES), default=list(SAMPLES))
     parser.add_argument("--atol", type=float, default=1e-4)
     parser.add_argument("--rtol", type=float, default=1e-4)
     parser.add_argument("--risk-atol", type=float, default=1e-5)
     args = parser.parse_args()
+    start = time.monotonic()
+    if args.threads < 1:
+        raise ValueError("Positive CPU thread count required")
+    for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"):
+        os.environ[key] = str(args.threads)
     if any(not math.isfinite(x) or x < 0 for x in (args.atol, args.rtol, args.risk_atol)):
         raise ValueError("Finite nonnegative predeclared tolerances required")
     if args.output.exists():
@@ -168,15 +197,25 @@ def main():
     if args.models is None:
         raise ValueError("Real inference requires an installed, registered --models bundle")
     import numpy as np
+    import torch
+    import SimpleITK as sitk
+    torch.set_num_threads(args.threads)
+    sitk.ProcessObject.SetGlobalDefaultNumberOfThreads(args.threads)
     from dsimaging_model_bundles import verify_bundle
     bundle = verify_bundle("fmcib", "pai-ct-v1", args.models)
     coef, intercept = fm.load_head(Path(bundle["path"]) / bundle["manifest"]["runtime"]["head"])
-    profiles = ([fm.HISTORICAL, fm.CURRENT] if args.mode == "both" else
-                [fm.HISTORICAL] if args.mode == "historical" else [fm.CURRENT])
-    report = dict(published_revision="v.2.1.0 / 981035d8568640f4a58879762cb2fa6d9f4185d1",
+    profiles = MODES[args.mode]
+    report = dict(reference_table_revision="v.2.1.0 / 981035d8568640f4a58879762cb2fa6d9f4185d1",
+                  reference_provenance="Pai tables copied into IDC; original extraction environment is not recorded",
+                  research_code_revision="d1bdf822a6e9d67ab54fe9752f5326aefbcbcc40",
+                  started_utc=datetime.utcnow().isoformat() + "Z",
+                  device="cpu", batch_size=1, threads=args.threads, platform=platform.platform(),
+                  runner_sha256=fm.sha256_file(PACKAGE / "inst/python/dsimaging_foundation.py"),
+                  lock_sha256=fm.sha256_file(PACKAGE / "inst/capabilities/locks/foundation-pai-cpu.json"),
                   bundle_sha256=bundle["manifest_sha256"], feature_tolerances=dict(atol=args.atol, rtol=args.rtol),
                   risk_atol=args.risk_atol, versions={name: importlib.metadata.version(name)
-                    for name in ("torch", "monai", "numpy", "itk", "nibabel")}, cases=[],
+                    for name in ("torch", "monai", "numpy", "itk", "nibabel", "SimpleITK")}, cases=[],
+                  timings={},
                   warning="A failed parity gate must be resolved before clinical replication; do not widen tolerances after looking.")
     with tempfile.TemporaryDirectory(prefix="pai-public-parity-", dir=args.output) as tmp:
         scratch = Path(tmp)
@@ -193,8 +232,11 @@ def main():
                 case=dict(token=uuid.uuid4().hex, image_path=str(native), size=native.stat().st_size,
                           sha256=fm.sha256_file(native), seed_lps=[float(row[x]) for x in ("coordX", "coordY", "coordZ")])))
         for profile in profiles:
+            profile_start = time.monotonic()
+            print("Preparing and inferring " + profile, flush=True)
             archive = scratch / (profile + ".zip")
-            fm.prepare_patches(dict(profile=profile, cases=[x["case"] for x in prepared]), archive)
+            patches = fm.prepare_patches(dict(profile=profile, cases=[x["case"] for x in prepared]), archive)
+            patch_digests = {x["token"]: x["sha256"] for x in patches["cases"]}
             out = args.output / profile
             fm.infer(archive, out, profile, args.models)
             observed = {r["sample_id"]: r for r in rows(out / "features.csv")}
@@ -207,19 +249,26 @@ def main():
                 passed = bool(np.allclose(found, expected, atol=args.atol, rtol=args.rtol))
                 risk_difference = abs(float(actual["risk_score"]) - reference_risk)
                 report["cases"].append(dict(patient=entry["patient"], profile=profile,
+                    preprocessing_sha256=fm.profile_sha256(profile),
+                    patch_sha256=patch_digests[entry["case"]["token"]],
                     tumour_seed_source="authors' released feature table; LPS millimetres",
                     conversion=entry["conversion"], max_abs_feature_difference=float(differences.max()),
                     mean_abs_feature_difference=float(differences.mean()), features_pass=passed,
+                    features_outside_tolerance=int(np.count_nonzero(differences > args.atol + args.rtol * np.abs(expected))),
                     risk=float(actual["risk_score"]), risk_from_released_features=reference_risk,
                     risk_difference=risk_difference, risk_pass=risk_difference <= args.risk_atol,
                     prediction_reference="same frozen released head applied to released features; not an independent released prediction table",
                     historical_survival_eligible=not (clinical[entry["patient"]]["event"] == 0 and
                                                        clinical[entry["patient"]]["days"] < 730)))
-    historical = [x for x in report["cases"] if x["profile"] == fm.HISTORICAL]
-    report["historical_parity_pass"] = bool(historical) and all(x["features_pass"] and x["risk_pass"] for x in historical)
+            report["timings"][profile] = time.monotonic() - profile_start
+            if args.retain_patches:
+                shutil.copyfile(archive, out / "patches.zip")
+    report["profile_parity_pass"] = profile_results(report["cases"])
+    report["parity_pass"] = all(report["profile_parity_pass"].values())
+    report["elapsed_seconds"] = time.monotonic() - start
     (args.output / "parity-report.json").write_text(json.dumps(report, indent=2))
     print(json.dumps(report, indent=2))
-    return 0 if report["historical_parity_pass"] else 2
+    return 0 if report["parity_pass"] else 2
 
 
 if __name__ == "__main__":

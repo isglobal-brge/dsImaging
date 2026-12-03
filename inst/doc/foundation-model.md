@@ -1,7 +1,8 @@
 # Frozen Pai CT foundation model
 
 `foundation-model` is an optional administrator-prepared capability. The analyst
-calls `dsImagingClient::ds.imaging.foundation_model(conns, handle="img")`;
+calls `dsImagingClient::ds.imaging.foundation_model(conns, handle="img",
+profile="pai_ct_research_sitk_v1")`;
 no model path, weight URL, runner name, YAML or raw job specification is accepted.
 The resulting workflow yields an opaque server-side `embedding_table` asset.
 Its `features.csv` has one row per admitted case, `feature_0001` through
@@ -19,8 +20,30 @@ curated segment identity and CT geometry must be reviewed locally.
 
 ## Immutable profiles
 
-`pai_ct_historical_a21` is the replication default. It reproduces FMCIB
-0.0.1a21's transform sequence:
+`pai_ct_research_sitk_v1` is the server default and the released-feature parity
+profile. It follows the [2023 research dataset](https://github.com/AIM-Harvard/foundation-cancer-image-biomarker/blob/d1bdf822a6e9d67ab54fe9752f5326aefbcbcc40/fmcib/datasets/ssl_radiomics_dataset.py),
+[resampler](https://github.com/AIM-Harvard/foundation-cancer-image-biomarker/blob/d1bdf822a6e9d67ab54fe9752f5326aefbcbcc40/fmcib/datasets/utils.py)
+and [extraction configuration](https://github.com/AIM-Harvard/foundation-cancer-image-biomarker/blob/d1bdf822a6e9d67ab54fe9752f5326aefbcbcc40/experiments/extract_features.yaml):
+
+1. Read the native CT as float32 HU with SimpleITK.
+2. Linearly resample the full volume to 1 mm using the native origin and
+   direction, size `round(size * spacing)`, and outside value -1024 HU.
+3. Convert the LPS physical seed to continuous voxel indices and truncate
+   toward zero. Slice from `center-25` to `center+25` with SimpleITK.
+4. Orient the patch to LPS and obtain a channel-first z,y,x array.
+5. Symmetrically pad raw HU with zero to 50 cubed, then normalize as
+   `(HU+1024)/3072`, without clipping. Padded zero HU becomes 1/3.
+
+Floating-point resampling is an explicit reconstruction choice validated on
+four retained released rows. The original conversion command, extraction
+environment and device/batch are not recorded with those tables. The IDC
+notebook loads precomputed tables copied from Pai; its unpinned package install
+does not identify their generating pipeline. See [the provenance and rerun
+procedure](../../pod/README.md). Upgrade dsImagingClient alongside the server to admit the new profile;
+older clients reject its identifier. Both updated components default to it.
+
+`pai_ct_historical_a21` retains FMCIB 0.0.1a21's **package** transform sequence;
+it is not the generating recipe for the released feature tables:
 
 1. ITKReader and channel-first layout.
 2. MONAI Spacingd to 1 mm, bilinear interpolation, align_corners=True,
@@ -30,7 +53,7 @@ curated segment identity and CT geometry must be reviewed locally.
    voxel coordinates toward zero; clamp the 50-cube crop to the image.
 5. Transpose axes `(0,3,2,1)`, then symmetrically zero-pad to `(1,50,50,50)`.
 
-`pai_ct_current_1f1c0c8` explicitly follows upstream commit
+`pai_ct_current_1f1c0c8` retains the package API at upstream commit
 `1f1c0c8725c110c9c70cb466467a55e3160760c9`: normalize as `(HU+1024)/3072`
 without clipping **before** 1 mm linear resampling with zero padding; retain
 the same orientation/crop/transpose/pad sequence. The two profiles have
@@ -77,11 +100,13 @@ prepare("foundation-model", python="/opt/pai/bin/python", variant="pai-cpu",
         model=list(provider="fmcib", task="pai-ct-v1"), enable=TRUE)
 ```
 
-The prepared runtime pins Torch 2.5.1+cpu, MONAI 1.4.0 and ITK 5.4.0. It is an
+The prepared runtime pins Torch 2.5.1+cpu, MONAI 1.4.0, ITK 5.4.0 and
+SimpleITK 2.2.1. It is an
 explicit compatibility runtime, not a claim that the entire historical runtime
 has been recovered. `prepare()` validates the runtime/model inventory but does
 not establish clinical or per-case numerical parity. Before clinical replication,
-run the source checkout's `pod/run_pai_parity.py` on the retained public samples.
+run the source checkout's `pod/run_pai_parity.py --mode research` on the retained
+public samples with feature `atol=rtol=1e-4` and absolute risk tolerance `1e-5`.
 
 For bounded tests only:
 
@@ -98,7 +123,7 @@ the new runtime; runner registration preserves SDK package ownership.
 ## Delegation and publication
 
 Preprocessing runs **inside the data site** on the full admitted volume through
-the final 50-cube. Cropping before MONAI resampling would alter its grid/edge
+the final 50-cube. Cropping before full-volume resampling can alter grid/edge
 values, so this order preserves the scientific transform while minimizing what
 travels. The delegated file contains only little-endian float32 patch voxels,
 fixed tensor dimensions, content hashes and fresh random per-job tokens. It has
