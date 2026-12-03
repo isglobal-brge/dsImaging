@@ -1,4 +1,17 @@
+local_domain_workflow_runtime <- function(.env = parent.frame()) {
+  # These tests cover request composition, identity and lifecycle. Capability
+  # admission and official profile validation have separate boundary tests.
+  testthat::local_mocked_bindings(
+    .imaging_require_capability = function(...) invisible(TRUE),
+    .imaging_require_segmenter = function(...) invisible(TRUE),
+    .imaging_runtime_identity = function(...) strrep("c", 64),
+    .ensure_imaging_compute = function(...) invisible(TRUE),
+    .validate_radiomics_settings_file = function(...) invisible(TRUE),
+    .package = "dsImaging", .env = .env)
+}
+
 test_that("radiomics domain method composes a labelled dsHPC job", {
+  local_domain_workflow_runtime()
   submitted <- NULL
   submitted_unit <- NULL
   unit_selection <- list(
@@ -13,8 +26,6 @@ test_that("radiomics domain method composes a labelled dsHPC job", {
     .package = "dsHPC"
   )
   testthat::local_mocked_bindings(
-    .imaging_runtime_identity = function(...) strrep("c", 64),
-    .validate_radiomics_settings_file = function(...) invisible(TRUE),
     .authorized_imaging_dataset = function(handle_symbol, dataset_id = NULL,
                                            owner_env = NULL) {
       list(dataset_id = "lung1", handle = list(collection_snapshot = list(
@@ -98,6 +109,7 @@ test_that("exact asset map hashes are ordered and cover immutable identity", {
 })
 
 test_that("changed source masks cannot reuse a direct radiomics asset", {
+  local_domain_workflow_runtime()
   withr::local_options(list(dshpc.runtime_revision = strrep("a", 64)))
   mask_hash <- strrep("b", 64)
   observed_hashes <- character(0)
@@ -193,6 +205,7 @@ test_that("changed source masks cannot reuse a direct radiomics asset", {
 })
 
 test_that("derived alias promotion changes radiomics input identity", {
+  local_domain_workflow_runtime()
   withr::local_options(list(dshpc.runtime_revision = strrep("a", 64)))
   collection_seal <- strrep("a", 64)
   resolved_asset_id <- paste0("asset_", strrep("1", 32))
@@ -283,6 +296,7 @@ test_that("derived alias promotion changes radiomics input identity", {
 })
 
 test_that("workflow configs reject analyst paths and orchestration controls", {
+  local_domain_workflow_runtime()
   testthat::local_mocked_bindings(
     .authorized_imaging_dataset = function(handle_symbol, dataset_id = NULL,
                                            owner_env = NULL) {
@@ -364,6 +378,7 @@ test_that("segmenter and profile specifications cannot select server paths", {
 })
 
 test_that("generic workflows build publication fields server-side", {
+  local_domain_workflow_runtime()
   withr::local_options(list(dshpc.runtime_revision = strrep("a", 64)))
   submitted <- NULL
   context_id <- paste0("dsctx_", strrep("b", 64))
@@ -434,6 +449,7 @@ test_that("analytical workflow requests cannot select global visibility", {
 })
 
 test_that("profile aggregate methods expose safe profile metadata", {
+  local_domain_workflow_runtime()
   profiles <- imagingListProfilesDS()
   expect_s3_class(profiles, "data.frame")
   if (nrow(profiles) > 0L) {
@@ -455,6 +471,7 @@ test_that("domain submissions reject missing labels before dsHPC submit", {
 })
 
 test_that("domain submissions pass the owning session to dsHPC", {
+  local_domain_workflow_runtime()
   withr::local_options(list(dshpc.runtime_revision = strrep("a", 64)))
   session <- new.env(parent = globalenv())
   observed_session <- NULL
