@@ -186,8 +186,12 @@ imagingProcessFoundationModelDS <- function(request_encoded) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE, mode = "0700")
   jsonlite::write_json(document, path, auto_unbox = TRUE, null = "null", digits = NA)
   Sys.chmod(path, "0600", use_umask = FALSE)
+  # dsHPC 0.5.0 persists numeric crop vectors as JSON lists, then its dispatcher
+  # requires is.numeric(crop$size/origin). Omit that optional declaration until
+  # the SDK round-trip is fixed: the archive contract itself verifies the actual
+  # 50-cube crop and carries its dimensions. Minimisation remains explicit.
   artifacts <- list(patches = dsHPC::ds_delegation_input(input$archive, "foundation_patches",
-    crop = list(origin = c(0, 0, 0), size = c(50, 50, 50)), minimised = TRUE))
+    minimised = TRUE))
   if (!document$standin) {
     model <- .imaging_capability_receipt("foundation-model")$model
     verified <- .model_bundle_command("verify", c("--provider", "fmcib", "--task", "pai-ct-v1"))

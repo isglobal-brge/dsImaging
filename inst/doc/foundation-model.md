@@ -105,6 +105,9 @@ fixed tensor dimensions, content hashes and fresh random per-job tokens. It has
 no DICOM header, original filename, patient ID, physical origin or seed
 coordinate. The inverse mapping stays in a private local context. Tumour patch
 voxels remain sensitive medical data; minimisation does not make them public.
+The SDK descriptor sets `minimised=TRUE`; its optional crop vector declaration
+is omitted because dsHPC 0.5.0 rejects that vector after its JSON round trip.
+The domain's immutable tensor contract independently verifies the 50-cube size.
 Trusted delegation requires an approved recipient; confidential mode additionally
 requires the dsHPC encrypted/signed execution policy. The simulated verifier is
 test evidence only and establishes no hardware confidentiality.
